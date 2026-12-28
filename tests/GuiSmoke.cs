@@ -188,6 +188,10 @@ namespace DiffPine
             await WaitFor("document.querySelector('dialog[open] [data-action=confirm]')", "partial stage warning");
             await Press("confirm");
             await WaitFor("document.querySelector('.section-title .check.on') && document.querySelector('#diff-scroll')","selected all on disk");
+            await Press("browse-new");
+            await WaitFor("document.querySelector('.file.active .file-name')?.dataset.value==='docs/审阅步骤.md'","separate untracked file");
+            await Press("toggle-file",Added);
+            await WaitFor("document.querySelector('.section-title .check.on') && !document.querySelector('.untracked-link')","explicitly include new document");
             await Input("message", "test(样例): 验证反向提交");
             await Press("commit");
             await Press("confirm");
@@ -224,7 +228,9 @@ namespace DiffPine
             { Create(String.Format("bulk/module-{0:D2}/index-{1:D4}.vue",i/40,i), "export const x = " + i + "\n"); }
             var clock = Stopwatch.StartNew();
             await Press("refresh");
-            await WaitFor("document.querySelectorAll('.file').length===1201 && document.querySelector('#diff-scroll')","large tree with 1201 files");
+            await WaitFor("document.querySelector('.untracked-link') && !document.querySelector('.file')","new files collapsed");
+            await Press("browse-new");
+            await WaitFor("document.querySelectorAll('.file').length===100 && document.querySelector('.new-pager')?.innerText.includes('1201') && document.querySelector('#diff-scroll')","paged tree with 1201 files");
             LogCheck("bulk-open-ms " + clock.ElapsedMilliseconds);
             await Input("filter","module-16 0660");
             await WaitFor("document.querySelectorAll('.file').length===1 && document.querySelector('.file.active')?.innerText.includes('0660')","narrow large tree to one result");

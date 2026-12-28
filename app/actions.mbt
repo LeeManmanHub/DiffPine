@@ -30,7 +30,22 @@ fn stage(files : Array[Change], adding : Bool) -> Unit {
   let paths = selected.map(f => f.path)
   let op = if adding { "stage" } else { "unstage" }
   let start = () => write_git(op, { "paths": Json(paths) })
-  if selected.any(f => f.partial()) {
+  if adding &&
+    browsing_new() &&
+    (work.mode == "generated" || paths.length() > 1) {
+    let note = if work.mode == "generated" {
+      "可能包含构建输出、日志或本机配置。请确认这些文件确实需要加入版本控制。"
+    } else {
+      "只暂存当前选择的未跟踪文件，其他分组保持不变。"
+    }
+    confirm(
+      "暂存 \{paths.length()} 个未跟踪文件？",
+      confirm_path(paths.join("\n"), note),
+      "确认暂存",
+      start,
+      danger=work.mode == "generated",
+    )
+  } else if selected.any(f => f.partial()) {
     let what = if adding {
       "暂存这些文件的全部内容"
     } else {
@@ -72,7 +87,7 @@ fn toggle_folder(folder : String) -> Unit {
 /// 筛选只改变浏览范围，提交始终取完整索引。按路径计算差集，避免统计折叠状态。
 fn filtered_out() -> Map[String, Bool] {
   let hidden : Map[String, Bool] = Map([])
-  if app.search == "" && app.filter == "all" {
+  if !browsing_new() && app.search == "" && app.filter == "all" {
     return hidden
   }
   for f in staged_files() {
@@ -90,7 +105,7 @@ fn range_hint() -> String {
   if count == 0 {
     return ""
   }
-  "<button class='v5-warning' data-action='all-staged'>\{icon("alert")}筛选外还有 \{count} 个文件将提交　查看全部</button>"
+  "<button class='v5-warning' data-action='all-staged'>\{icon("alert")}\{if browsing_new() {"改动区已有"} else {"筛选外还有"}} \{count} 个文件将提交　查看全部</button>"
 }
 
 ///|

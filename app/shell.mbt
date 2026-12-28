@@ -35,7 +35,7 @@ fn render_header() -> Unit {
       "<button class='branch' data-action='branches' title='切换分支  \{shortcut("branches")}  ·  \{h(app.repo.branch)}'>\{icon("branch")}<span>\{h(app.repo.branch)}</span>\{icon("down")}</button></div><nav>",
     )
     out.write_string(
-      tab_button("work", "tree", "工作区", app.files.length()),
+      tab_button("work", "tree", "工作区", work.groups.tracked.length()),
     )
     out.write_string(
       tab_button("index", "box", "提交预览", staged_files().length()),

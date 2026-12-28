@@ -228,7 +228,10 @@ fn init_review() -> Unit {
 
 ///|
 fn remember_position() -> Unit {
-  if app.focus == "" || app.loading || !reader.files.is_empty() {
+  if browsing_new() ||
+    app.focus == "" ||
+    app.loading ||
+    !reader.files.is_empty() {
     return
   }
   let pos : Cursor = {

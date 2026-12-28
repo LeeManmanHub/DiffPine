@@ -138,4 +138,29 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
   await step('point-file');
   await step('confirm');
   check(disk()===saved && git('rev-parse','HEAD')===head, '单文件还原未改动分支');
+  // 日常仓库只使用临时演练目录，验证真正的 Git 索引，而非仅检查界面数量。
+  const artifact = 'module/target/classes/Order.class';
+  const candidate = 'docs/审阅清单.md';
+  fs.mkdirSync(path.dirname(path.join(repo,artifact)),{recursive:true});
+  fs.writeFileSync(path.join(repo,artifact),'test','utf8');
+  await step('refresh');
+  check(!get('[data-action=select][data-value="'+artifact+'"]') && !get('[data-action=select][data-value="'+candidate+'"]') &&
+    text('.untracked-link').includes('待确认 1'), '默认改动区收起所有未跟踪文件');
+  await step('toggle-dir','');
+  const staged = () => git('-c','core.quotepath=false','diff','--cached','--name-only');
+  check(staged().includes(orders) && !staged().includes(candidate) && !staged().includes(artifact),'真实全选暂存跳过未跟踪文件');
+  await step('browse-new');
+  check(get('[data-action=select][data-value="'+candidate+'"]') && text('#range-warning').includes('改动区已有'), '浏览待确认文件，保留原暂存范围提醒');
+  await step('work-group','generated');
+  check(text('.file').includes('Order.class') && text('.review-progress').includes('0 / 1'),'疑似产物独立显示及计数');
+  click('toggle-file',artifact);
+  check(mode('confirm') && text('dialog').includes(artifact) && !staged().includes(artifact),'疑似产物暂存前必须明确确认');
+  click('dismiss');
+  click('file-rules');
+  fill('keep-path','Order.class');
+  await step('save-file-rules');
+  check(w.document.querySelectorAll('.file').length===2 && !staged().includes(artifact), '分类调整只改变视图');
+  await step('toggle-file',candidate);
+  await step('work-group','tracked');
+  check(staged().includes(candidate) && !staged().includes(artifact) && text('#explorer').includes('审阅清单.md'),'显式暂存新文件后进入主改动列表');
 };

@@ -45,7 +45,13 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
     "off"
   }
   let seen = app.seen.get_or_default(path, false)
-  let desc = if file.old == "" { path } else { file.old + " → " + path }
+  let desc = if browsing_new() && work.mode == "generated" {
+    path + " · " + work.groups.reasons.get_or_default(path, "")
+  } else if file.old == "" {
+    path
+  } else {
+    file.old + " → " + path
+  }
   out.write_string(
     "<div class='row file\{active(in_reader(path) || (path == app.focus && reader.files.is_empty()))}' style='--level:\{level}' title='\{h(desc)} · \{status_name(code)}'>",
   )
@@ -139,10 +145,14 @@ fn render_tree() -> Unit {
     "本次变更"
   } else if is_index() {
     "已暂存"
+  } else if browsing_new() {
+    "未跟踪"
   } else {
     "改动文件"
   }
-  let stats = if count == tree.count {
+  let stats = if browsing_new() {
+    "\{work.matches}"
+  } else if count == tree.count {
     "\{count}"
   } else {
     "\{tree.count} / \{count}"
@@ -207,16 +217,16 @@ fn render_tree() -> Unit {
     filter_option("fresh", "首次审阅") +
     filter_option("done", "已审阅"),
   )
-  if !is_index() && !is_past() {
+  if !is_index() && !is_past() && !browsing_new() {
     out.write_string(
       filter_option("pending", "未暂存") +
       filter_option("staged", "已暂存") +
       filter_option("partial", "部分暂存") +
-      filter_option("new", "新增"),
+      filter_option("new", "已添加"),
     )
   }
   out.write_string(
-    "</select></div>\{review_bar()}<div class='scroll tree-scroll' id='file-scroll' data-keep>",
+    "</select></div>\{review_bar()}\{if browsing_new() {untracked_bar()+group_pager()} else {""}}<div class='scroll tree-scroll' id='file-scroll' data-keep>",
   )
   if files.is_empty() {
     if app.history_loading {
@@ -227,7 +237,7 @@ fn render_tree() -> Unit {
       )
     } else {
       out.write_string(
-        "<div class='no-results'>\{if is_index() { "勾选文件后会显示在这里" } else if is_past() { "没有文件改动" } else { "没有待提交的文件" }}</div>",
+        "<div class='no-results'>\{if is_index() { "勾选文件后会显示在这里" } else if is_past() { "没有文件改动" } else if untracked_count()>0 {"没有已跟踪的改动"} else { "没有待提交的文件" }}</div>",
       )
     }
   } else if review.modules {
@@ -241,6 +251,9 @@ fn render_tree() -> Unit {
     show_children(out, tree, 0)
   }
   out.write_string("</div>")
+  if !browsing_new() {
+    out.write_string(untracked_bar())
+  }
   put("explorer", out.to_string())
 }
 

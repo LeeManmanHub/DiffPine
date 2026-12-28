@@ -1,6 +1,6 @@
 # 用正式便携包和独立样例生成纯本地只读测试页，不启动应用或控制桌面。@author liy
 [CmdletBinding()]
-param([switch]$Merge)
+param([switch]$Merge, [switch]$SideBySide)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $case = Join-Path $root ('.qa/browser-' + [Guid]::NewGuid().ToString('N').Substring(0,8))
@@ -16,11 +16,12 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $fixture = Join-Path $case 'fixture.exe'
 & $csc /nologo /utf8output /codepage:65001 /platform:x64 /target:exe /r:System.Web.Extensions.dll "/out:$fixture" @native (Join-Path $root 'tests/BrowserFixture.cs')
 if ($LASTEXITCODE) { throw '测试宿主编译失败。' }
-Expand-Archive -LiteralPath "$root/release/DiffPine-0.6.0-win-x64.zip" -DestinationPath $case
+$release = if ($SideBySide) { "$root/release/0.6.1" } else { "$root/release" }
+Expand-Archive -LiteralPath "$root/release/DiffPine-0.6.1-win-x64.zip" -DestinationPath $case
 $folder = Join-Path $case 'DiffPine/ui'
 foreach ($file in (Get-ChildItem -LiteralPath "$case/DiffPine" -File -Recurse)) {
     $relative = [IO.Path]::GetRelativePath($case,$file.FullName)
-    $expected = (Get-FileHash -LiteralPath (Join-Path "$root/release" $relative) -Algorithm SHA256).Hash
+    $expected = (Get-FileHash -LiteralPath (Join-Path $release $relative) -Algorithm SHA256).Hash
     if ((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne $expected) { throw "压缩包校验失败 $relative" }
 }
 Copy-Item -LiteralPath "$case/DiffPine/DiffPineCore.dll" -Destination $case

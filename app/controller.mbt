@@ -88,7 +88,9 @@ fn pick_file(
   let changed = app.focus != path || reading
   app.focus = path
   if path != "" {
-    app.selections[app.tab] = path
+    if !browsing_new() {
+      app.selections[app.tab] = path
+    }
     if reveal {
       if review.modules {
         app.folded.remove(":" + module_name(path, review.rules))
@@ -192,6 +194,14 @@ fn direction(step : Int32, unseen : Bool) -> Unit {
       return
     }
   }
+  if unseen && browsing_new() && work.matches > 100 {
+    for i, file in filtered_files() {
+      if !app.seen.contains(file.path) {
+        turn_page(i / 100 * 100, prefer=file.path)
+        return
+      }
+    }
+  }
   toast("当前筛选范围已全部审阅")
 }
 
@@ -234,6 +244,7 @@ fn finish_marks() -> Unit {
 
 ///|
 fn clear_filter() -> Unit {
+  work.offset = 0
   app.search = ""
   app.filter = "all"
 }
@@ -372,6 +383,7 @@ fn switch_tab(tab : String) -> Unit {
   end_reader()
   let previous = app.focus
   app.tab = tab
+  work.mode = "tracked"
   review.pending = false
   app.epoch += 1
   app.log_serial += 1
@@ -441,6 +453,13 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
   }
   app.repo = snap
   app.files = parse_status(snap.raw)
+  let old_group = work.mode
+  regroup()
+  if old_group != work.mode {
+    clear_filter()
+    app.folded.clear()
+    effect("reset", "file-scroll")
+  }
   if reason == "open" || changed || reason == "switch" {
     migrate_pref("draft", snap)
     migrate_pref("reviewed", snap)

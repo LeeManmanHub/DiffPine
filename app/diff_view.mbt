@@ -595,6 +595,25 @@ fn render_review() -> Unit {
             cls="outlined center",
           ),
         )
+      } else if untracked_count() > 0 {
+        out.write_string(
+          empty(
+            "folder",
+            "没有已跟踪的改动",
+            "另有 " +
+            untracked_count().to_string() +
+            " 个未跟踪文件。可单独查看并选择需要提交的新文件。",
+          ),
+        )
+        out.write_string(
+          button(
+            "browse-new",
+            "folder-open",
+            "浏览未跟踪文件",
+            "",
+            cls="outlined center",
+          ),
+        )
       } else {
         out.write_string(
           empty(

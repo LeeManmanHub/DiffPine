@@ -31,10 +31,24 @@ fn event(key : String, data : String) -> Unit {
     "point-live" => compare_points(data, "")
     "point-select" => point_select(data)
     "point-folder" | "point-file" | "point-block" => point_restore(key, data)
+    "browse-new" =>
+      show_group(
+        if work.groups.candidates.is_empty() {
+          "generated"
+        } else {
+          "candidates"
+        },
+      )
+    "new-prev" => turn_page(work.offset - 100)
+    "new-next" => turn_page(work.offset + 100)
+    "work-group" => show_group(data)
+    "file-rules" => file_rules()
+    "save-file-rules" => save_file_rules()
     "review-hub" => review_hub()
     "delta" => {
       close_dialog()
       app.search = ""
+      work.offset = 0
       app.filter = data
       choose_visible(app.focus, reveal=true)
     }
@@ -190,10 +204,12 @@ fn event(key : String, data : String) -> Unit {
       switch_tab(data)
     }
     "filter" => {
+      work.offset = 0
       app.search = data
       choose_visible(app.focus)
     }
     "scope" => {
+      work.offset = 0
       app.filter = data
       choose_visible(app.focus)
     }

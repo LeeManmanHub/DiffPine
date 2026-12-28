@@ -211,7 +211,7 @@ fn scope_files() -> Array[Change] {
   } else if is_index() {
     staged_files()
   } else {
-    app.files
+    working_group()
   }
 }
 
@@ -256,7 +256,7 @@ fn update_seen() -> Unit {
 }
 
 ///|
-fn visible_files() -> Array[Change] {
+fn filtered_files() -> Array[Change] {
   scope_files().filter(f => {
     matches(f, app.search) &&
     (match app.filter {

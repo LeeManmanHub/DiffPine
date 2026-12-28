@@ -163,3 +163,19 @@ dialog[data-mode=point-files] .modal-body { display:flex; flex-direction:column;
 .audit-row { padding:12px 0; border-top:1px solid var(--line) }
 .audit-row p { font-size:12px; color:var(--faded); margin:5px 0 }
 @media(max-width:1140px) { .review-bar .i,.hunk .block-mark .i { display:none } }
+
+/* 未跟踪文件保持独立，隐藏列表不占用主目录树的滚动空间。@author liy */
+.untracked-link,.new-tabs { display:flex; flex:none; align-items:center; color:var(--faded); font-size:12px; font-variant-numeric:tabular-nums }
+.untracked-link { gap:6px; border-top:1px solid var(--line); padding:11px 12px; color:var(--accent); text-align:left }
+.untracked-link:hover { background:var(--hover) }
+.untracked-link b { color:var(--body); font-weight:550 }
+.untracked-link span { margin-right:auto; color:var(--faded) }
+.untracked-link em { font:inherit; background:var(--accent-bg); border-radius:6px; padding:2px 5px }
+.untracked-link .i,.new-tabs .i { width:14px; height:14px }
+.new-tabs { flex-wrap:wrap; padding:0 8px 5px; gap:2px; border-bottom:1px solid var(--line) }
+.new-tabs .btn { padding:0 5px; height:27px; font-size:12px; flex:auto; gap:4px }
+.new-tabs .btn.active { background:var(--accent-bg); color:var(--accent) }
+#explorer { container-type:inline-size }
+@container (max-width:290px) { .untracked-link { padding-inline:8px; gap:4px } .untracked-link .i { display:none } .review-bar .i { display:none } }
+.new-pager { display:flex; gap:4px; justify-content:space-between; align-items:center; padding:3px 10px; color:var(--faded); font-size:11px; font-variant-numeric:tabular-nums }
+.new-pager .btn { height:23px; width:25px }
