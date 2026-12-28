@@ -1,4 +1,5 @@
 import {
+  "liy/diffpine/shortcuts",
   "liy/diffpine/dom",
   "moonbitlang/core/string",
 }

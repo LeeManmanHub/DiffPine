@@ -164,6 +164,7 @@ fn branch_dialog() -> Unit {
     "切换分支",
     out.to_string(),
     footer="<small>\{note}</small>" +
+      button("remotes", "cloud", "管理远端", "", cls="outlined") +
       button("folder", "folder-open", "打开项目目录", "", cls="outlined"),
   )
 }

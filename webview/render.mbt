@@ -100,6 +100,7 @@ extern "js" fn reveal(selector : String) -> Unit =
 ///|
 fn effect(name : String, text : String) -> Unit {
   match name {
+    "shortcut-map" => bindings.current = @shortcuts.bindings(text)
     "theme" | "accent" => @dom.root().put_data(name, text)
     "page" | "density" => body().put_data(name, text)
     "busy" => {

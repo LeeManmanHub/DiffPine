@@ -32,7 +32,7 @@ fn render_header() -> Unit {
       "<div class='repo-tools'><button class='repo' data-action='open' title='\{h(app.repo.root)}'>\{icon("folder")}<b>\{h(app.repo.name)}</b>\{icon("down")}</button>",
     )
     out.write_string(
-      "<button class='branch' data-action='branches' title='切换分支  Ctrl+B  ·  \{h(app.repo.branch)}'>\{icon("branch")}<span>\{h(app.repo.branch)}</span>\{icon("down")}</button></div><nav>",
+      "<button class='branch' data-action='branches' title='切换分支  \{shortcut("branches")}  ·  \{h(app.repo.branch)}'>\{icon("branch")}<span>\{h(app.repo.branch)}</span>\{icon("down")}</button></div><nav>",
     )
     out.write_string(
       tab_button("work", "tree", "工作区", app.files.length()),
@@ -62,9 +62,16 @@ fn render_header() -> Unit {
     }
     out.write_string("</div>")
   }
-  out.write_string(button("open", "open", "", "打开仓库  Ctrl+O"))
+  out.write_string(
+    button("open", "open", "", "打开仓库  \{shortcut("open")}"),
+  )
   if app.repo.root != "" {
-    out.write_string(button("refresh", "refresh", "", "刷新仓库  F5"))
+    out.write_string(
+      button("refresh", "refresh", "", "刷新仓库  \{shortcut("refresh")}"),
+    )
+    out.write_string(
+      button("shelves", "box", "", "临时保存与恢复  Stash"),
+    )
     out.write_string(button("records", "recover", "", "恢复记录"))
   }
   out.write_string(
@@ -112,7 +119,7 @@ fn open_form(welcome~ : Bool = false) -> String {
 fn render_welcome() -> Unit {
   let out = StringBuilder()
   out.write_string(
-    "<section class='welcome'><div class='intro'><div class='mark'><svg viewBox='0 0 36 36'><use href='#brand'></use></svg></div><h1>打开本地 Git 仓库</h1>",
+    "<section class='welcome'><div class='intro'><div class='mark'><img width='64' height='64' alt='' src='./diffpine.svg'></div><h1>打开本地 Git 仓库</h1>",
   )
   out.write_string(
     "<p>按目录审阅改动，勾选要提交的文件。<br>未提交的改动和历史版本都可以在这里查看。</p>",
@@ -122,9 +129,12 @@ fn render_welcome() -> Unit {
       "pick",
       "open",
       "选择项目文件夹",
-      "选择项目文件夹  Ctrl+O",
+      "选择项目文件夹",
       cls="primary broad",
     ),
+  )
+  out.write_string(
+    button("clone", "cloud", "克隆仓库", "", cls="outlined broad"),
   )
   out.write_string(open_form(welcome=true))
   out.write_string(
@@ -151,10 +161,10 @@ fn render_composer() -> Unit {
     "<div class='composer-head'><b>\{hint}</b><button class='link' \{action("tab","index")}>已暂存 \{count} 个\{icon("right")}</button></div>",
   )
   out.write_string(
-    "<textarea spellcheck='false' id='message' placeholder='填写提交说明…' maxlength='24000'>\{h(app.draft)}</textarea>",
+    "<div id='range-warning'>\{range_hint()}</div><textarea spellcheck='false' id='message' placeholder='填写提交说明…' maxlength='24000'>\{h(app.draft)}</textarea>",
   )
   out.write_string(
-    "<button type='button' class='btn primary commit' data-action='commit'\{disabled(count == 0 || read_only())}>\{icon("commit")}<span>\{title}</span><kbd>Ctrl ↵</kbd></button>",
+    "<div class='commit-pair'><button type='button' class='btn primary commit' data-action='commit'\{disabled(count == 0 || read_only())}>\{icon("commit")}<span>\{title}</span></button>\{button("commit-push","push","提交并推送","提交并推送",cls="outlined",off=count==0 || read_only())}</div>",
   )
   put("composer", out.to_string())
 }
@@ -190,7 +200,7 @@ fn render_footer() -> Unit {
       "next-unseen",
       "arrow",
       "下个未审",
-      "下一个未审阅的文件  N",
+      "下一个未审阅的文件  \{shortcut("next-unseen")}",
       off=seen >= total,
     ),
   )

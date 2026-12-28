@@ -13,6 +13,7 @@ fn diff_row(
   row : PatchLine,
   peer : PatchLine?,
   side : String,
+  allow_lines : Bool,
   pretty : Bool,
 ) -> String {
   let style = match row.sign {
@@ -40,7 +41,17 @@ fn diff_row(
   } else {
     syntax(row.text)
   }
-  "<div class='code-line \{style}'>\{before}\{after}<span class='sign'>\{h(row.sign)}</span><code><span class='fragment'>\{code}</span></code></div>"
+  let key = row.sign +
+    (if row.sign == "+" { row.after } else { row.before }).to_string()
+  let select = allow_lines && (row.sign == "-" || row.sign == "+")
+  let on = select && chosen_lines.contains(key)
+  let sign = if select {
+    let note = if on { "取消选择行 " } else { "选择行 " }
+    "<button class='sign line-pick\{active(on)}' \{action("pick-line",key)} aria-pressed='\{on}' aria-label='\{note}\{key}' title='\{note}\{key}'>\{if on {"✓"} else {row.sign}}</button>"
+  } else {
+    "<span class='sign'>\{h(row.sign)}</span>"
+  }
+  "<div class='code-line \{style}\{if on {" picked"} else {""}}'>\{before}\{after}\{sign}<code><span class='fragment'>\{code}</span></code></div>"
 }
 
 ///|
@@ -50,17 +61,20 @@ fn render_lines(
   lines : Array[PatchLine],
   pretty : Bool,
   split : Bool,
+  allow_lines : Bool,
 ) -> Unit {
   let pairs = pair_lines(lines)
   if split {
     for pair in pairs {
       out.write_string("<div class='pair'>")
       match pair.0 {
-        Some(row) => out.write_string(diff_row(row, pair.1, "left", pretty))
+        Some(row) =>
+          out.write_string(diff_row(row, pair.1, "left", allow_lines, pretty))
         None => out.write_string("<div class='code-line pad'></div>")
       }
       match pair.1 {
-        Some(row) => out.write_string(diff_row(row, pair.0, "right", pretty))
+        Some(row) =>
+          out.write_string(diff_row(row, pair.0, "right", allow_lines, pretty))
         None => out.write_string("<div class='code-line pad'></div>")
       }
       out.write_string("</div>")
@@ -82,7 +96,7 @@ fn render_lines(
       } else {
         None
       }
-      out.write_string(diff_row(row, peer, "", pretty))
+      out.write_string(diff_row(row, peer, "", allow_lines, pretty))
     }
   }
 }
@@ -94,6 +108,7 @@ fn render_patch(
   preview~ : Preview = app.preview,
   patch~ : Patch = app.patch,
   browsing~ : Bool = false,
+  region~ : String = "",
 ) -> Unit {
   let pretty = preview.text.length() <= 280000 &&
     patch.plus + patch.minus < 5000
@@ -106,7 +121,13 @@ fn render_patch(
   let split = app.split && !one_side
   let style = (if split { " split" } else { " united" }) +
     (if app.wrap || browsing { " wrap" } else { "" })
-  let region = if browsing { "sync-diff-scroll" } else { "diff-scroll" }
+  let region = if region != "" {
+    region
+  } else if browsing {
+    "sync-diff-scroll"
+  } else {
+    "diff-scroll"
+  }
   out.write_string(
     "<div class='scroll diff-scroll\{style}' id='\{region}' data-keep>",
   )
@@ -177,7 +198,13 @@ fn render_patch(
         out.write_string("</div>")
       }
       out.write_string("</div>")
-      render_lines(out, part.lines, pretty, split)
+      render_lines(
+        out,
+        part.lines,
+        pretty,
+        split,
+        !browsing && preview.canHunk && !read_only(),
+      )
     }
     out.write_string("</div>")
   }
@@ -260,12 +287,18 @@ fn file_toolbar(out : StringBuilder, file : Change) -> Unit {
   )
   out.write_string(
     button(
-      "copy-file", "copy", "", "复制相对路径 · Ctrl+Shift+C 复制完整路径",
+      "copy-file",
+      "copy",
+      "",
+      "复制相对路径 · \{shortcut("copy-full")} 复制完整路径",
     ),
   )
   out.write_string(
     button(
-      "reveal", "folder-open", "", "在资源管理器中定位  Ctrl+Shift+E",
+      "reveal",
+      "folder-open",
+      "",
+      "在资源管理器中定位  \{shortcut("reveal")}",
     ),
   )
   if !is_past() {
@@ -327,7 +360,7 @@ fn file_toolbar(out : StringBuilder, file : Change) -> Unit {
       } else {
         "标为已阅"
       },
-      "切换审阅状态  R",
+      "切换审阅状态  \{shortcut("seen")}",
       cls="outlined mark-seen" + active(seen),
       off=app.loading,
     ),
@@ -383,11 +416,30 @@ fn diff_controls(out : StringBuilder, file : Change) -> Unit {
     out.write_string(
       "<span class='counts'><span>+\{app.patch.plus}</span><span>−\{app.patch.minus}</span></span>",
     )
+    if app.preview.canHunk && chosen_lines.is_empty() && !read_only() {
+      out.write_string(
+        "<span class='diff-kind'>点击行首 + / − 选行</span>",
+      )
+    }
   }
   out.write_string("<div class='tools end'>")
   if app.patch.hunks.length() > 1 {
-    out.write_string(button("prev-block", "up", "", "上个差异块  ["))
-    out.write_string(button("next-block", "down", "", "下个差异块  ]"))
+    out.write_string(
+      button(
+        "prev-block",
+        "up",
+        "",
+        "上个差异块  \{shortcut("prev-block")}",
+      ),
+    )
+    out.write_string(
+      button(
+        "next-block",
+        "down",
+        "",
+        "下个差异块  \{shortcut("next-block")}",
+      ),
+    )
   }
   out.write_string(
     button("wrap", "wrap", "", "自动换行", cls=active(app.wrap)),
@@ -418,6 +470,10 @@ fn diff_controls(out : StringBuilder, file : Change) -> Unit {
 
 ///|
 fn render_review() -> Unit {
+  if !reader.files.is_empty() {
+    reader_page(reader.offset)
+    return
+  }
   let out = StringBuilder()
   revision_banner(out)
   match active_file() {
@@ -432,6 +488,16 @@ fn render_review() -> Unit {
       if app.loading {
         out.write_string("<div class='loading'>正在读取差异…</div>")
       } else {
+        if !chosen_lines.is_empty() {
+          let label = if app.kind == "index" {
+            "取消暂存"
+          } else {
+            "暂存"
+          }
+          out.write_string(
+            "<div class='line-tools'>已选择 \{chosen_lines.length()} 行 · 替换时请同时选择删除行和新增行<div class='tools end'>\{button("clear-lines","","清空","")}\{button("apply-lines","",label+"选中行","",cls="primary")}</div></div>",
+          )
+        }
         render_patch(out)
       }
     }

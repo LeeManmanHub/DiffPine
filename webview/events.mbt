@@ -19,6 +19,11 @@ fn on_click(event : Event) -> Unit {
     channel.previous = path
     channel.time = time
   }
+  if button.data("action") == "select" &&
+    (event.flag("ctrlKey") || event.flag("metaKey")) {
+    send("read-more", value=path)
+    return
+  }
   send(button.data("action"), value=path)
 }
 
@@ -54,51 +59,54 @@ fn key_command(
     }
     return ""
   }
-  if ctrl && key == "o" {
-    return "open"
-  }
-  if page == "welcome" {
-    return ""
-  }
-  if !editing && ctrl && shift {
-    if key == "c" {
-      return "copy-full"
-    }
-    if key == "e" {
-      return "reveal"
-    }
-  }
-  if ctrl && key == "b" {
-    return "branches"
-  }
-  if ctrl && key == "p" {
-    return "focus-filter"
-  }
   if key == "enter" && id == "log-input" {
     return "search-log"
-  }
-  if ctrl && key == "enter" && page != "history" {
-    return "commit"
-  }
-  if key == "f5" {
-    return "refresh"
   }
   if key == "escape" && editing {
     return "blur"
   }
-  if editing || ctrl || meta {
+  if meta {
     return ""
   }
-  match key {
-    "j" | "arrowdown" => "next"
-    "k" | "arrowup" => "prev"
-    "n" => "next-unseen"
-    "r" => "seen"
-    "[" => "prev-block"
-    "]" => "next-block"
-    _ => ""
+  if !editing && !ctrl && page != "welcome" {
+    if key == "arrowdown" {
+      return "next"
+    }
+    if key == "arrowup" {
+      return "prev"
+    }
   }
+  let code = @shortcuts.chord(key, ctrl, shift)
+  for item in @shortcuts.commands {
+    let op = item.0
+    if bindings.current.get(op) != Some(code) {
+      continue
+    }
+    if page == "welcome" && op != "open" {
+      return ""
+    }
+    if editing &&
+      (
+        !(ctrl || key == "f5") ||
+        !["open", "branches", "focus-filter", "refresh", "commit"].contains(op)
+      ) {
+      return ""
+    }
+    if page == "history" && op == "commit" {
+      return ""
+    }
+    return op
+  }
+  ""
 }
+
+///|
+priv struct KeyState {
+  mut current : Map[String, String]
+}
+
+///|
+let bindings : KeyState = { current: @shortcuts.bindings(""), }
 
 ///|
 fn keydown(e : Event) -> Unit {
@@ -110,6 +118,22 @@ fn keydown(e : Event) -> Unit {
   }
   let target = e.target()
   let dialog = by_id("dialog")
+  if dialog.flag("open") && dialog.data("mode") == "shortcut-capture" {
+    let key = e.str("key").to_lower()
+    if key == "escape" || key == "tab" {
+      return
+    }
+    e.prevent()
+    if !e.flag("repeat") &&
+      !e.flag("metaKey") &&
+      !["control", "shift", "meta"].contains(key) {
+      send(
+        "shortcut-store",
+        value=@shortcuts.chord(key, e.flag("ctrlKey"), e.flag("shiftKey")),
+      )
+    }
+    return
+  }
   let cmd = key_command(
     e.str("key").to_lower(),
     target.matches("input,textarea,select"),

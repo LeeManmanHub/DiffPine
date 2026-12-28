@@ -30,6 +30,7 @@ namespace DiffPine
         public string root, name, branch, tracking, head, state, raw, token;
         public string operation = "", mergeHead = "", mergeMessage = "";
         public Dictionary<string, string> stamps = new Dictionary<string, string>(StringComparer.Ordinal);
+        public Dictionary<string, string> indexStamps = new Dictionary<string, string>(StringComparer.Ordinal);
         internal readonly Dictionary<string, Entry> Files = new Dictionary<string, Entry>(StringComparer.Ordinal);
         internal readonly Dictionary<string, string> Stages = new Dictionary<string, string>(StringComparer.Ordinal);
     }
@@ -136,6 +137,13 @@ namespace DiffPine
             {
                 string item;
                 indexed.TryGetValue(file.Path, out item);
+                // 已暂存审阅只跟随 HEAD 与索引两端的对象、模式及重命名来源。
+                if (file.Staged && item != null)
+                {
+                    string prior;
+                    indexed.TryGetValue(file.Old ?? "", out prior);
+                    snap.indexStamps[file.Path] = Git.Digest(file.X + "\0" + file.Old + "\0" + prior + "\0" + item);
+                }
                 snap.stamps[file.Path] = Git.Digest(file.X + file.Y + "|" + item + "|" + Stamp(file.Path)).Substring(0, 24);
             }
             // 进行中的操作及冲突各阶段也参与快照校验。外部重新合并后旧窗口不能继续写入。

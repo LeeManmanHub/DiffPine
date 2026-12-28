@@ -24,6 +24,29 @@ fn event(key : String, data : String) -> Unit {
   }
   match key {
     "open" => open_dialog()
+    "clone" => clone_form()
+    "clone-pick" =>
+      request("pick", {}, fn(result : Location) {
+        if result.path != "" {
+          set_input("clone-parent", result.path)
+        }
+      })
+    "clone-start" => clone_start()
+    "remotes" => load_refs("remotes")
+    "remote-add" => remote_edit("add", value("add-name").trim().to_owned())
+    "remote-fetch" | "remote-push" | "remote-rename" | "remote-remove" =>
+      remote_edit(key[7:].to_owned(), data)
+    "remote-apply" => if app.confirm is Some(apply) { apply() }
+    "shelves" => show_shelves()
+    "shelf-save" => save_shelf()
+    "shelf-inspect" => inspect_shelf(data)
+    "shelf-apply" =>
+      repo_write(
+        "shelfApply",
+        { "oid": Json(data), "track": Json(checked("restore-index")) },
+        "恢复临时保存",
+        "正在恢复改动，保留原记录…",
+      )
     "pick" =>
       request("pick", {}, fn(result : Location) {
         if result.path != "" {
@@ -48,7 +71,10 @@ fn event(key : String, data : String) -> Unit {
     "folder" => signal("folder", {}, "")
     "backup-folder" => signal("folder", { "kind": "backup" }, "")
     "refresh" => refresh()
-    "branches" | "push" | "pull" => load_refs(key)
+    "branches" | "push" | "pull" => {
+      refs.committed = ""
+      load_refs(key)
+    }
     "branch-pane" => {
       refs.pane = data
       refs.query = ""
@@ -77,14 +103,20 @@ fn event(key : String, data : String) -> Unit {
     "activate" => refresh(automatic=true)
     "records" => records()
     "recover" => recover_file(data)
+    "shortcuts" => shortcuts_dialog()
+    "shortcut-set" => capture_shortcut(data)
+    "shortcut-store" => assign_shortcut(data)
+    "shortcut-default" => assign_shortcut("")
     "settings" => settings()
     "details" => details()
-    "dismiss" =>
+    "dismiss" => {
+      refs.committed = ""
       if app.dialog == "merge-editor" {
         merge_command("leave")
       } else {
         close_dialog()
       }
+    }
     "conflicts" => merge_queue()
     "prepare-simple" => confirm_prepare()
     "prepare-now" => start_prepare()
@@ -158,6 +190,24 @@ fn event(key : String, data : String) -> Unit {
       render_tree()
       effect("reveal", "file")
     }
+    "read-dir" => read_directory(data)
+    "read-more" => read_more(data)
+    "read-next" => reader_page(reader.offset + 8)
+    "read-prev" => reader_page((reader.offset - 8).max(0))
+    "read-close" => pick_file(app.focus, reload=true)
+    "read-single" =>
+      if reader.tasks.get(number(data)) is Some((path, kind)) {
+        app.focus = path
+        app.kind = kind
+        end_reader()
+        pick_file(path, reload=true, reveal=true)
+      }
+    "pick-line" => toggle_line(data)
+    "apply-lines" => apply_lines()
+    "clear-lines" => {
+      chosen_lines.clear()
+      render_review()
+    }
     "select" => pick_file(data)
     "kind" => {
       app.kind = data
@@ -172,6 +222,8 @@ fn event(key : String, data : String) -> Unit {
     "hunk" => write_git("hunk", current_payload(idx=number(data)))
     "drop-hunk" => discard_hunk(number(data))
     "restore" => restore_file()
+    "all-staged" => switch_tab("index")
+    "commit-push" => submit(push=true)
     "commit" => submit()
     "message" => {
       app.draft = data
@@ -273,6 +325,7 @@ fn main {
     app.context = context
   }
   bind(event)
+  load_shortcuts(load("shortcuts"))
   set_theme()
   effect("accent", load("accent"))
   effect("density", load("density"))

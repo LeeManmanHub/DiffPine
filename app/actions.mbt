@@ -69,7 +69,58 @@ fn toggle_folder(folder : String) -> Unit {
 }
 
 ///|
-fn submit() -> Unit {
+/// 筛选只改变浏览范围，提交始终取完整索引。按路径计算差集，避免统计折叠状态。
+fn filtered_out() -> Map[String, Bool] {
+  let hidden : Map[String, Bool] = Map([])
+  if app.search == "" && app.filter == "all" {
+    return hidden
+  }
+  for f in staged_files() {
+    hidden[f.path] = true
+  }
+  for f in visible_files() {
+    hidden.remove(f.path)
+  }
+  hidden
+}
+
+///|
+fn range_hint() -> String {
+  let count = filtered_out().length()
+  if count == 0 {
+    return ""
+  }
+  "<button class='v5-warning' data-action='all-staged'>\{icon("alert")}筛选外还有 \{count} 个文件将提交　查看全部</button>"
+}
+
+///|
+/// 先创建本地提交，再进入有完整目标和待发历史的标准推送流程。失败不能重放提交。
+fn commit_then_push(payload : Json) -> Unit {
+  repo_wait("提交并推送", "正在创建本地提交…")
+  request(
+    "commit",
+    payload,
+    fn(result : WriteResult) {
+      busy(false)
+      close_dialog()
+      accept(result.snapshot, "commit")
+      if result.notice.contains("请检查") {
+        modal(
+          "problem",
+          "提交已完成，推送已暂停",
+          "<p>\{h(result.notice)}</p>",
+        )
+        return
+      }
+      refs.committed = short_id(result.snapshot.head)
+      load_refs("push")
+    },
+    fail=repo_problem,
+  )
+}
+
+///|
+fn submit(push~ : Bool = false) -> Unit {
   let files = staged_files()
   if files.is_empty() {
     report("请先在目录树中勾选要提交的文件。")
@@ -80,17 +131,28 @@ fn submit() -> Unit {
     report("请填写提交说明")
     return
   }
+  let hidden = filtered_out()
   let message = app.draft
   let paths = files.map(f => f.path)
   let out = StringBuilder()
   out.write_string(
-    "<p>将全部暂存内容提交到本地分支 <b>\{h(app.repo.branch)}</b>，不会自动推送。</p><pre class='target'>\{h(message)}</pre>",
+    "<p>将全部暂存内容提交到本地分支 <b>\{h(app.repo.branch)}</b>。\{if push {"提交成功后预览推送，确认后才会发送到远端。"} else {"不会自动推送。"}}</p><pre class='target'>\{h(message)}</pre>",
   )
+  if !hidden.is_empty() {
+    out.write_string(
+      "<p class='v5-warning'>含筛选范围外的 \{hidden.length()} 个文件，请核对下方标记。</p>",
+    )
+  }
   out.write_string(
     "<h3>全部暂存文件 · \{files.length()}</h3><div class='commit-list'>",
   )
   for file in files {
-    let extra = if file.partial() { "<em>仅已暂存部分</em>" } else { "" }
+    let extra = (if hidden.contains(file.path) {
+        "<em>筛选外</em>"
+      } else {
+        ""
+      }) +
+      (if file.partial() { "<em>仅已暂存部分</em>" } else { "" })
     out.write_string(
       "<div>\{badge(file.x)}<span>\{h(file.path)}</span>\{extra}</div>",
     )
@@ -99,9 +161,18 @@ fn submit() -> Unit {
   confirm(
     "确认本次提交",
     out.to_string(),
-    "提交到本地",
+    if push {
+      "提交并预览推送"
+    } else {
+      "提交到本地"
+    },
     () => {
-      write_git("commit", { "paths": Json(paths), "message": Json(message) })
+      let payload : Json = { "paths": Json(paths), "message": Json(message) }
+      if push {
+        commit_then_push(payload)
+      } else {
+        write_git("commit", payload)
+      }
     },
     danger=false,
   )

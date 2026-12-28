@@ -55,6 +55,7 @@ struct SyncPlan {
 ///|
 struct BranchUI {
   mut list : BranchList
+  mut committed : String
   mut mode : String
   mut pane : String
   mut remote : String
@@ -78,6 +79,7 @@ let refs : BranchUI = {
     target: "",
     preferredPush: "",
   },
+  committed: "",
   mode: "branches",
   pane: "local",
   remote: "",
@@ -184,7 +186,13 @@ fn has_upstream() -> Bool {
 ///|
 fn remote_title() -> String {
   match refs.mode {
-    "push" => "推送到远端"
+    "remotes" => "管理远端"
+    "push" =>
+      if refs.committed != "" {
+        "已提交 " + refs.committed + " · 推送到远端"
+      } else {
+        "推送到远端"
+      }
     "pull" => "拉取远端更新"
     _ => "切换分支"
   }
@@ -213,6 +221,7 @@ fn repo_wait(title : String, text : String) -> Unit {
 fn repo_problem(msg : String) -> Unit {
   busy(false)
   let content = "<div class='sync-warning'>\{icon("alert")}<p>\{h(msg)}</p></div>"
+  let retry = refs.mode == "push" && refs.committed != ""
   let primary = if refs.mode == "push" && msg.contains("请先拉取") {
     button(
       "pull",
@@ -221,12 +230,18 @@ fn repo_problem(msg : String) -> Unit {
       "重新核对拉取远端与分支",
       cls="primary",
     )
+  } else if retry {
+    button("push", "push", "仅重新检查推送", "", cls="primary")
   } else {
     button("reload-repo", "refresh", "刷新工作区", "", cls="primary")
   }
   modal(
     "problem",
-    "操作未完成",
+    if retry {
+      "本地已提交 " + refs.committed + " · 请核对远端状态"
+    } else {
+      "操作未完成"
+    },
     content,
     footer=button("dismiss", "", "关闭", "", cls="outlined") + primary,
   )
@@ -241,6 +256,7 @@ fn repo_write(op : String, args : Json, title : String, wait : String) -> Unit {
     args,
     fn(data : WriteResult) {
       busy(false)
+      refs.committed = ""
       close_dialog()
       accept(data.snapshot, op)
       if op == "syncApply" && merging() {
@@ -260,6 +276,9 @@ fn load_refs(mode : String, remote~ : String = "") -> Unit {
   if app.repo.root == "" {
     return
   }
+  if mode != "push" {
+    refs.committed = ""
+  }
   refs.mode = mode
   refs.query = ""
   refs.chosen = None
@@ -278,7 +297,9 @@ fn load_refs(mode : String, remote~ : String = "") -> Unit {
       }
       refs.target = default_target(data, refs.remote)
       refs.track = data.upstream == ""
-      if mode == "branches" {
+      if mode == "remotes" {
+        remote_panel()
+      } else if mode == "branches" {
         branch_dialog()
       } else {
         sync_dialog()

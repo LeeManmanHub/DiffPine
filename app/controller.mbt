@@ -34,6 +34,8 @@ fn current_payload(idx~ : Int32 = -1) -> Json {
 
 ///|
 fn fetch_diff(reset~ : Bool = true) -> Unit {
+  end_reader()
+  chosen_lines.clear()
   app.serial += 1
   let serial = app.serial
   app.preview = blank_preview()
@@ -78,7 +80,9 @@ fn pick_file(
   reveal~ : Bool = false,
   reload~ : Bool = false,
 ) -> Unit {
-  let changed = app.focus != path
+  let reading = !reader.files.is_empty()
+  end_reader()
+  let changed = app.focus != path || reading
   app.focus = path
   if path != "" {
     app.selections[app.tab] = path
@@ -132,6 +136,9 @@ fn choose_visible(
   force~ : Bool = false,
   reveal~ : Bool = false,
 ) -> Unit {
+  if !is_past() && !merging() {
+    put("range-warning", range_hint())
+  }
   let files = ordered_visible()
   let path = if files.any(f => f.path == preferred) {
     preferred
@@ -169,7 +176,7 @@ fn direction(step : Int32, unseen : Bool) -> Unit {
 
 ///|
 fn toggle_seen() -> Unit {
-  if app.focus == "" || app.loading {
+  if !reader.files.is_empty() || app.focus == "" || app.loading {
     return
   }
   let key = review_key(app.focus)
@@ -205,6 +212,7 @@ fn clear_filter() -> Unit {
 ///|
 fn choose_commit(id : String, preserve~ : Bool = false) -> Unit {
   app.serial += 1
+  end_reader()
   let prior = if preserve { app.focus } else { app.log_path }
   app.selected = id
   app.changes = []
@@ -320,6 +328,7 @@ fn switch_tab(tab : String) -> Unit {
   if app.repo.root == "" {
     return
   }
+  end_reader()
   let previous = app.focus
   app.tab = tab
   app.epoch += 1

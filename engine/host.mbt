@@ -143,6 +143,11 @@ priv struct Command {
 ///|
 fn Command::execute(self : Command) -> String raise {
   match self.action {
+    "shelves" => list_shelves()
+    "shelfFiles" => shelf_files(self.oid)
+    "shelfSave" => save_shelf(self)
+    "shelfApply" => restore_shelf(self)
+    "remoteEdit" => edit_remote(self)
     "branches" => Json(branches()).stringify()
     "switch" => switch_branch(self)
     "fetch" => fetch_branches(self)

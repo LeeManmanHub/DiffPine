@@ -26,11 +26,33 @@ fn snapshot(text : String) -> String raise {
 }
 
 ///|
+fn pick_lines(raw : String, keys : Json, reverse : Bool) -> String raise {
+  guard @gitcore.selected_patch(raw, @json.from_json(keys), reverse)
+    is Some(result) else {
+    raise Rejected(
+      "选中行已变化或无法分离，请重新选择。文件末尾无换行时请同时选择替换的两行。",
+    )
+  }
+  result
+}
+
+///|
 fn parse_input(input : Json) -> String raise {
   match input {
+    { "parser": "clone", "source": String(source), "path": String(path), .. } =>
+      clone_args(source, path)
     { "parser": "status", "text": String(raw), .. } => snapshot(raw)
     { "parser": "changes", "text": String(raw), .. } =>
       Json(@gitcore.parse_changes(raw).map(entry)).stringify()
+    {
+      "parser": "lines",
+      "text": String(raw),
+      "keys": keys,
+      "reverse": True,
+      ..
+    } => pick_lines(raw, keys, true)
+    { "parser": "lines", "text": String(raw), "keys": keys, .. } =>
+      pick_lines(raw, keys, false)
     { "parser": "hunk", "text": String(raw), "index": index, .. } => {
       let n : Int32 = @json.from_json(index)
       guard @gitcore.extract_hunk(raw, n) is Some(selected) else {

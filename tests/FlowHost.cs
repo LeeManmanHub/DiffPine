@@ -20,6 +20,8 @@ namespace DiffPine
                     return repo.Refresh();
                 case "refresh": case "diff": case "log": case "changed":
                 case "conflict": case "saveDraft": case "resolve": case "finishMerge": case "abortMerge":
+                case "shelves": case "shelfFiles": case "shelfSave": case "shelfApply": case "remoteEdit":
+                case "hunk": case "lines": case "commit": case "stage": case "unstage":
                 case "branches": case "switch": case "fetch": case "syncPreview": case "syncApply":
                     return repo.Dispatch(req);
                 default: throw new InvalidOperationException("不在分支流程测试范围内");

@@ -41,7 +41,7 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
   let seen = app.seen.get_or_default(path, false)
   let desc = if file.old == "" { path } else { file.old + " → " + path }
   out.write_string(
-    "<div class='row file\{active(path == app.focus)}' style='--level:\{level}' title='\{h(desc)} · \{status_name(code)}'>",
+    "<div class='row file\{active(in_reader(path) || (path == app.focus && reader.files.is_empty()))}' style='--level:\{level}' title='\{h(desc)} · \{status_name(code)}'>",
   )
   out.write_string("<span class='space'></span>\{checkbox(state,path,false)}")
   let entry = if file.conflict() && !is_past() {
@@ -89,7 +89,7 @@ fn show_folder(out : StringBuilder, first : Folder, level : Int32) -> Unit {
   )
   out.write_string(checkbox(dir.check(), dir.path, true))
   out.write_string(
-    "<button class='file-name' \{attr}><span class='dir-icon'>\{icon(glyph)}</span><span class='truncate'>\{h(label)}</span><small>\{dir.count}</small></button></div>",
+    "<button class='file-name' \{action("read-dir",dir.path)} aria-label='连续查看 \{name}'><span class='dir-icon'>\{icon(glyph)}</span><span class='truncate'>\{h(label)}</span><small>\{dir.count}</small></button></div>",
   )
   if !collapsed {
     show_children(out, dir, level + 1)
@@ -140,6 +140,15 @@ fn render_tree() -> Unit {
   out.write_string(
     "<div class='section-title'>\{checkbox(tree.check(),"",true)}<b>\{title}</b><span class='qty'>\{stats}</span><div class='tools end'>",
   )
+  out.write_string(
+    button(
+      "read-dir",
+      "doc",
+      "",
+      "连续预览当前列表",
+      off=files.is_empty(),
+    ),
+  )
   if !app.flat {
     let folding = app.folded.is_empty()
     out.write_string(
@@ -177,7 +186,7 @@ fn render_tree() -> Unit {
     ),
   )
   out.write_string(
-    "</div></div><div class='finder'><label>\{icon("search")}<input id='filter' type='search' spellcheck='false' value='\{h(app.search)}' placeholder='筛选路径或文件名' title='搜索文件  Ctrl+P'></label>",
+    "</div></div><div class='finder'><label>\{icon("search")}<input id='filter' type='search' spellcheck='false' value='\{h(app.search)}' placeholder='筛选路径或文件名' title='搜索文件  \{shortcut("focus-filter")}'></label>",
   )
   out.write_string(
     "<select id='scope' title='筛选范围'>\{filter_option("all","全部")}\{filter_option("unseen","未审阅")}",

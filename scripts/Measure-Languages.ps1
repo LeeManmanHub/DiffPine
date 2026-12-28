@@ -10,7 +10,7 @@ foreach ($name in $names.Values) {
 }
 $ffi = 0
 # 仅读取自有运行时代码。生成目录、依赖、示例、文档、HTML/CSS、工具脚本和测试不参与。
-foreach ($dir in 'app','gitcore','engine','merger','webview','dom','native','editor','ui') {
+foreach ($dir in 'app','gitcore','shortcuts','engine','merger','webview','dom','native','editor','ui') {
     $path = Join-Path $root $dir
     if (-not (Test-Path -LiteralPath $path)) { continue }
     foreach ($file in (Get-ChildItem -LiteralPath $path -File)) {

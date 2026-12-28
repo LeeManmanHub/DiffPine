@@ -108,7 +108,7 @@ try {
     if ($Zip) {
         $guide = "$root/docs/快速上手.md"
         if (Test-Path -LiteralPath $guide) { Copy-Item -LiteralPath $guide -Destination "$target/快速上手.md" -Force }
-        $zipPath = Join-Path $root 'release/DiffPine-0.4.1-win-x64.zip'
+        $zipPath = Join-Path $root 'release/DiffPine-0.5.0-win-x64.zip'
         Compress-Archive -LiteralPath $target -DestinationPath $zipPath -Force
         Get-FileHash -LiteralPath $zipPath -Algorithm SHA256 | Format-List Hash, Path
     }

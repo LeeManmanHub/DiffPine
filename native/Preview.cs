@@ -99,7 +99,9 @@ namespace DiffPine
             Preview preview = CheckedPreview(req);
             if (!preview.canHunk || (discard && req.kind != "work"))
             { throw new InvalidOperationException("仅支持普通 UTF-8 文本修改的区块操作。"); }
-            string patch = Engine.Run(new { parser = "hunk", text = preview.text, index = req.hunk });
+            string patch = req.action == "lines"
+                ? Engine.Run(new { parser = "lines", text = preview.text, keys = req.paths, reverse = req.kind == "index" })
+                : Engine.Run(new { parser = "hunk", text = preview.text, index = req.hunk });
             byte[] bytes = Git.Strict.GetBytes(patch);
             var args = new List<string> { "apply", "--whitespace=nowarn" };
             if (!discard) { args.Add("--cached"); }

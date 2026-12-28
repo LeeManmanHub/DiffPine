@@ -84,3 +84,49 @@ dialog::backdrop { background: #11112242; backdrop-filter: blur(2px); }
   header nav .tab { padding-inline: 5px; }
   header { padding-inline: 9px; }
 }
+
+/* 连续阅读、行选择与本地仓库操作。@author liy */
+.intro .mark img { display:block; width:52px; height:52px }
+.intro .btn.broad { margin:12px 0 0 }
+.intro .path-input { margin-top:12px }
+.welcome .intro { padding-block:18px }
+.v5-field { display:flex; flex-direction:column; gap:6px; margin:13px 0; color:var(--body); font-weight:550 }
+.v5-field input { width:100%; height:35px; font-weight:400 }
+.v5-row,.v5-item,.feed-actions,.line-tools,.commit-pair { display:flex; align-items:center; gap:8px; justify-content:space-between }
+.v5-item { width:100%; text-align:left; padding:12px; border-bottom:1px solid var(--line); border-radius:7px; overflow-wrap:anywhere }
+.v5-item span { flex:1 }
+.v5-item code,.v5-item .i,.feed-actions span { color:var(--faded); font:12px var(--mono) }
+.v5-item:hover { background:var(--hover) }
+.v5-remote { padding:12px; margin-bottom:10px; border:1px solid var(--line); border-radius:11px }
+.v5-remote p { margin:6px 0 12px; color:var(--faded); overflow-wrap:anywhere }
+.v5-remote .tools { flex-wrap:wrap }
+.key-row { padding:6px 1px; border-bottom:1px solid var(--faint) }
+.key-row .btn { font:12px var(--mono); min-width:91px }
+.v5-warning { display:flex; align-items:center; gap:6px; padding:7px 9px; border-radius:7px; width:100%; margin:7px 0; color:var(--warning); background:var(--warning-bg); font-size:12px; text-align:left }
+.v5-warning .i { flex:none }
+.commit-pair { margin-top:10px; gap:6px }
+.commit-pair .btn { margin:0; height:34px; padding-inline:7px; white-space:nowrap; font-size:12px }
+.commit-pair .btn.commit { flex:1; width:auto }
+#composer { container-type:inline-size }
+@container (max-width:235px) { .commit-pair .btn .i { display:none } .commit-pair .btn { padding-inline:4px } }
+.line-tools { color:var(--body); padding:6px 12px; background:var(--accent-bg); font-size:12px; flex:none }
+.code-line button.line-pick { display:grid; place-items:center; align-self:stretch; font:600 13px var(--mono); padding:0; border-radius:4px; cursor:pointer }
+.code-line button.line-pick:hover,.code-line button.line-pick.active { background:var(--brand); color:white }
+.code-line.picked { box-shadow:inset 3px 0 var(--brand); background:var(--accent-bg) }
+.feed { flex:1; padding:0 14px 24px; background:var(--panel); min-height:0; min-width:0 }
+.feed-title { gap:9px; min-height:42px }
+.feed-title small,.feed-note,.feed summary small { color:var(--faded); font-size:12px; flex:none }
+.feed-note { padding:10px 2px 8px }
+.feed details { background:var(--bg); border:1px solid var(--line); border-radius:10px; margin-bottom:12px; overflow:clip; min-width:0 }
+.feed summary { display:flex; position:sticky; top:0; z-index:2; gap:10px; align-items:center; cursor:pointer; background:var(--bg); padding:10px 12px; font-weight:600; user-select:none; border-bottom:1px solid var(--faint) }
+.feed summary:before { content:'›'; color:var(--light); font:18px/1 var(--ui) }
+.feed details[open] summary:before { transform:rotate(90deg) }
+.feed summary small { margin-left:auto; font-weight:400 }
+.feed-actions { padding:3px 12px }
+.feed .diff-scroll { overflow:visible; padding-bottom:8px }
+.feed .patch { width:100%; min-width:0 }
+.feed .hunk { width:100%; position:static }
+.feed .code-line { min-width:0 }
+.feed .empty { margin:0 auto; padding:10px }
+.feed .code-line code { overflow-wrap:anywhere; min-width:0 }
+@media(max-width:1160px){ header .tools { gap:1px } header .tools .square { width:28px } header .tab { padding-inline:9px } }

@@ -13,6 +13,7 @@ struct Snapshot {
   mergeMessage : String
   raw : String
   token : String
+  indexStamps : Map[String, String]
   stamps : Map[String, String]
 }
 
@@ -141,6 +142,7 @@ let app : Model = {
     mergeMessage: "",
     raw: "",
     token: "",
+    indexStamps: {},
     stamps: {},
   },
   recent: [],
@@ -227,6 +229,8 @@ fn review_key(path : String) -> String {
 fn file_stamp(path : String) -> String {
   if is_past() {
     app.selected
+  } else if is_index() {
+    app.repo.indexStamps.get_or_default(path, "")
   } else {
     app.repo.stamps.get_or_default(path, "")
   }

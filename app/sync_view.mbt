@@ -24,9 +24,9 @@ fn sync_dialog() -> Unit {
       "sync",
       title,
       empty(
-        "cloud", "当前项目没有远端", "请打开已配置远端的 Git 仓库。独立试用项目默认仅供本地练习。",
+        "cloud", "当前项目没有远端", "可先添加远端地址，然后重新打开同步窗口。",
       ),
-      footer=button("dismiss", "", "知道了", "", cls="outlined"),
+      footer=button("remotes", "cloud", "管理远端", "", cls="primary"),
     )
     return
   }

@@ -1,0 +1,4 @@
+// 两个 JS 模块共享按键名称和有效范围。@author liy
+import {
+  "moonbitlang/core/json",
+}

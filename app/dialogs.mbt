@@ -53,7 +53,12 @@ fn confirm(
 ///|
 fn open_dialog() -> Unit {
   let content = "<div class='path-picker'>\{button("pick","open","选择项目文件夹","",cls="primary")}\{open_form()}</div><h3>最近打开</h3>\{recent_html()}"
-  modal("open", "打开本地仓库", content)
+  modal(
+    "open",
+    "打开本地仓库",
+    content,
+    footer=button("clone", "cloud", "克隆仓库", "", cls="outlined"),
+  )
 }
 
 ///|
@@ -156,21 +161,10 @@ fn settings() -> Unit {
     )
   }
   out.write_string(
-    "</div></div><h3>常用快捷键</h3><div class='shortcuts'>",
+    "</div></div><div class='v5-row'><b>工作区快捷键</b>\{button("shortcuts","","自定义快捷键","",cls="outlined")}</div><h3>合并编辑器</h3><div class='shortcuts'>",
   )
   for
     pair in [
-      ("打开仓库", "Ctrl O"),
-      ("切换分支", "Ctrl B"),
-      ("搜索文件", "Ctrl P"),
-      ("刷新仓库", "F5"),
-      ("上个 / 下个文件", "K / J"),
-      ("标为已阅", "R"),
-      ("下个未审", "N"),
-      ("上个 / 下个区块", "[ / ]"),
-      ("确认提交清单", "Ctrl ↵"),
-      ("复制完整路径", "Ctrl Shift C"),
-      ("定位文件", "Ctrl Shift E"),
       ("上个 / 下个合并块", "Shift F7 / F7"),
       ("合入本地 / 传入", "Alt ← / →"),
       ("确认区块手改", "Alt ↵"),
@@ -179,7 +173,7 @@ fn settings() -> Unit {
     out.write_string("<span>\{pair.0}<kbd>\{pair.1}</kbd></span>")
   }
   out.write_string(
-    "</div><p class='subtle'>DiffPine 0.4.1　·　MoonBit / Windows x64<br>提交只写入本地。手动获取、拉取或推送时才连接远端。</p>",
+    "</div><p class='subtle'>DiffPine 0.5.0　·　MoonBit / Windows x64<br>普通提交只写入本地。克隆、获取、拉取和推送由你主动发起。</p>",
   )
   modal("settings", "显示与快捷键", out.to_string())
 }

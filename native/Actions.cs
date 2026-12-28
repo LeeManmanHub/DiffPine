@@ -17,6 +17,7 @@ namespace DiffPine
                 case "log": return new { raw = Execute(req) };
                 case "changed": return Changed(req.oid);
                 case "diff": return Diff(req);
+                case "shelves": case "shelfFiles": return Engine.Codec().DeserializeObject(Execute(req));
                 case "branches": return Engine.Codec().Deserialize<BranchList>(Execute(req));
                 case "conflict": return ReadConflict(req);
                 case "saveDraft": return SaveMergeDraft(req);
@@ -28,8 +29,11 @@ namespace DiffPine
             {
                 case "syncPreview": return InspectSync(req);
                 case "syncApply": notice = ApplySync(req); break;
+                case "remoteEdit": pendingSync = null; notice = Execute(req); break;
+                case "shelfSave": case "shelfApply":
                 case "fetch": case "switch": case "stage": case "unstage":
                 case "commit": case "undo": case "revert": notice = Execute(req); break;
+                case "lines": ApplyHunk(req, false); notice = req.kind == "index" ? "已取消暂存选中行" : "已暂存选中行"; break;
                 case "hunk": ApplyHunk(req, false); notice = req.kind == "index" ? "已取消暂存该区块" : "已暂存该区块"; break;
                 case "dropHunk": ApplyHunk(req, true); notice = "区块已回滚，原文件可在恢复记录中找回"; break;
                 case "restore": Restore(req); notice = "已还原文件，可在恢复记录中撤回"; break;

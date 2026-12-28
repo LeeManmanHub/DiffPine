@@ -312,6 +312,97 @@ namespace DiffPine
             Check(Raw(author).Contains("只在工作树提交"), "history author filter");
         }
 
+        // 用同一份索引核验逐行、临时保存、远端配置和克隆的边界。@author liy
+        private static void WorkspaceCases()
+        {
+            root = Path.Combine(Git.Data, "新功能");
+            Directory.CreateDirectory(root);
+            cli = new Git(root);
+            cli.Write(new[] { "init", "-b", "main" });
+            cli.Write(new[] { "config", "user.name", "liy" });
+            cli.Write(new[] { "config", "user.email", "test@example.invalid" });
+            cli.Write(new[] { "config", "core.autocrlf", "false" });
+            string path = "模块 A/更新.txt";
+            string baseline = "甲\n乙\n丙\n4\n5\n6\n7\n8\n9\n10\n11\n12\n13\n";
+            Put(path, baseline);
+            cli.Write(new[] { "add", "--", path });
+            cli.Write(new[] { "commit", "-m", "initial" });
+            repo = new Repository(root);
+            string modified = baseline.Replace("甲","新甲").Replace("乙","新乙") + "尾行\n";
+            Put(path, modified);
+            snap = repo.Refresh();
+            var select = Req("lines", path);
+            View(select);
+            select.paths = new[] {"-1", "+1", "+14"};
+            Run(select);
+            Check(cli.Read("show", ":"+path) == baseline.Replace("甲","新甲")+"尾行\n" && Read(path)==modified, "按行跨块暂存");
+            var stamp = snap.indexStamps[path];
+            Put(path,modified+"更新\n");
+            snap=repo.Refresh();
+            Check(stamp==snap.indexStamps[path], "工作区变化保留索引审阅版本");
+            Reject(()=>Run(select),"项目已经改变");
+            var reverse = Req("lines", path, "index");
+            View(reverse);
+            reverse.paths = new[] {"+14"};
+            Run(reverse);
+            Check(cli.Read("show", ":"+path) == baseline.Replace("甲","新甲") && snap.indexStamps[path]!=stamp,"仅取消选中的新增行");
+            var bad = Req("lines",path);
+            View(bad);
+            bad.paths=new[]{"+9999"};
+            Reject(()=>Run(bad),"选中行");
+            Put("only-index.txt","只在暂存区");
+            cli.Write(new[] { "add", "--", "only-index.txt" });
+            File.Delete(Full("only-index.txt"));
+            Put("note.txt","临时");
+            snap=repo.Refresh();
+            var save=Req("shelfSave");
+            save.message="订单";
+            save.track=true;
+            Run(save);
+            Check(snap.Files.Count==0 && !File.Exists(Full("note.txt")), "保存包括未跟踪文件");
+            string id=cli.Read("rev-parse","refs/stash").Trim();
+            Check(Engine.Codec().Serialize(repo.Dispatch(Req("shelves"))).Contains(id),"列出真实记录");
+            Check(Engine.Codec().Serialize(repo.Dispatch(Req("shelfFiles","","",id))).Contains("note.txt"),"预览未跟踪文件");
+            Check(Engine.Codec().Serialize(repo.Dispatch(Req("shelfFiles","","",id))).Contains("only-index.txt"),"预览只存在于索引的暂存内容");
+            var restore=Req("shelfApply","","",id);
+            restore.track=true;
+            Run(restore);
+            Check(Read(path)==modified+"更新\n" && Read("note.txt")=="临时" && cli.Read("show", ":"+path)==baseline.Replace("甲","新甲"),"恢复暂存与工作区");
+            Check(cli.Read("rev-parse","refs/stash").Trim()==id,"保留原始 stash");
+            Reject(()=>Run(Req("shelfApply","","",id)), "请先提交");
+            var remote=Req("remoteEdit","","add");
+            remote.remote="demo";
+            remote.source=Path.Combine(Git.Data,"本机远端.git");
+            Run(remote);
+            Check(cli.Read("remote").Trim()=="demo","添加远端");
+            var version=((BranchList)repo.Dispatch(Req("branches"))).remotes[0].version;
+            var edit=Req("remoteEdit","","fetch");
+            edit.remote="demo";edit.version=version;edit.source=Path.Combine(Git.Data,"其他.git");
+            Run(edit);
+            Check(cli.Read("remote","get-url","demo").Trim()==edit.source,"更新远端");
+            Reject(()=>Run(edit),"远端配置已变化");
+            var badName = Req("remoteEdit", "", "rename");
+            badName.remote = "demo";
+            badName.target = "team/test";
+            badName.version = ((BranchList)repo.Dispatch(Req("branches"))).remotes[0].version;
+            Reject(() => Run(badName), "远端名");
+            foreach(string kind in new[]{"push","rename","remove"})
+            {
+                var op=Req("remoteEdit","",kind);
+                var info=((BranchList)repo.Dispatch(Req("branches"))).remotes[0];
+                op.remote=info.name;op.version=info.version;op.target="team";op.source=remote.source;
+                Run(op);
+                Check(kind=="remove" ? cli.Read("remote").Trim()=="" : kind=="rename" ? cli.Read("remote").Trim()=="team" :
+                    cli.Read("remote","get-url","--push","demo").Trim()==remote.source,"管理远端 "+kind);
+            }
+            var destination=Path.Combine(Git.Data,"克隆 副本");
+            Reject(()=>Repository.Clone("ext::invalid",destination),"有效的仓库地址");
+            Reject(()=>Repository.Clone("https://user:password@example.invalid/a",destination),"凭据");
+            Repository.Clone(root,destination);
+            Check(new Repository(destination).Refresh().head==snap.head && !File.Exists(Path.Combine(destination,"note.txt")), "只克隆提交内容");
+            Reject(()=>Repository.Clone(root,destination),"目标目录");
+        }
+
         public static int Main()
         {
             Console.OutputEncoding = Git.Utf8;
@@ -319,6 +410,7 @@ namespace DiffPine
             {
                 Cases();
                 WindowsCases();
+                WorkspaceCases();
                 Console.WriteLine("PASS: " + count);
                 var target = Path.GetFullPath(Git.Data);
                 if (Path.GetDirectoryName(target).TrimEnd('\\').Equals(Path.GetTempPath().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

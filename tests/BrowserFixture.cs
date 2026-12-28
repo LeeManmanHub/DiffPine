@@ -78,6 +78,7 @@ namespace DiffPine
             }
             var fields = Raw(Record("log")).Split(Git.Zero);
             for (int i = 0; i+4 < fields.Length; i += 5) { Revision(fields[i]); }
+            Record("shelves");
             var list = (BranchList)Record("branches");
             if (!merging)
             {

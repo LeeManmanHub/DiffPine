@@ -169,6 +169,7 @@ async function test() {
   check(get('#message').value === '订单页初稿' && !fs.existsSync(fileName), '切回原分支还原对应草稿和代码');
   assert.deepEqual(before(), initial);
   check(failures.length === 0, '整个流程保留暂存、未暂存和未跟踪文件');
+  await require('./daily-flow.cjs')({w,get,git,repo,text,mode,check,click,fill,waitFor,remoteHead,original});
   console.log('PASS flow:', count);
 }
 (scenario === 'merge' ? require('./merge-flow.cjs')({w,get,git,repo,text,mode,branch,check,click,fill,dialog,done,

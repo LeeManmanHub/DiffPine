@@ -129,6 +129,9 @@ namespace DiffPine
                 case "copy":
                     if (!String.IsNullOrEmpty(req.path)) { Clipboard.SetText(req.path); }
                     return new { };
+                case "clone":
+                    modifying = true;
+                    return new { path = await Task.Run(() => Repository.Clone(req.source, req.path)) };
                 case "open":
                     var next = await Task.Run(() => new Repository(req.path));
                     var snap = await Task.Run(() => next.Refresh());
