@@ -25,8 +25,41 @@ namespace ZhiLan
         private static string Raw(object item)
         { return (string)item.GetType().GetProperty("raw").GetValue(item); }
 
+        // 录制同一提交的目录树与所有文件差异，包含重命名前后的成对路径。
+        private static void Revision(string oid)
+        {
+            var paths = Raw(Record("changed", "", "", oid)).Split(Git.Zero);
+            for (int i = 0; i + 1 < paths.Length;)
+            {
+                string kind = paths[i++];
+                if (kind.StartsWith("R") || kind.StartsWith("C")) { i++; }
+                Record("diff", paths[i++], "history", oid);
+            }
+        }
+
+        private static void SampleLabel(Snapshot value)
+        {
+            value.root = @"C:\Examples\分支同步试用";
+            value.name = "分支同步试用";
+        }
+
+        // 仅访问测试脚本在 .git 内新建的本地远端，绝不在此执行确认后的写操作。
+        private static void Preview(BranchList list, string direction, string branch)
+        {
+            var remote = list.remotes.Single(r => r.name == "origin");
+            if (remote.fetch != ".git/演练远端.git" || remote.push != remote.fetch)
+            { throw new Exception("演练远端地址不正确。"); }
+            var request = new Request { action = "syncPreview", repo = snap.root, token = snap.token,
+                remote = remote.name, target = branch, kind = direction, version = remote.version };
+            var plan = (SyncPlan)repo.Dispatch(request);
+            if (direction == "pull" && plan.incoming > 0) { Revision(plan.tip); }
+            SampleLabel(plan.snapshot);
+            replies["syncPreview|" + direction + "|origin|" + branch] = plan;
+        }
+
         public static void Main(string[] args)
         {
+            Environment.SetEnvironmentVariable("GIT_ALLOW_PROTOCOL", "file");
             var location = Path.GetFullPath(args[0]);
             var target = Path.GetFullPath(args[1]);
             repo = new Repository(location);
@@ -40,18 +73,13 @@ namespace ZhiLan
                 Record("log", file.Path);
             }
             var fields = Raw(Record("log")).Split(Git.Zero);
-            for (int i = 0; i+4 < fields.Length; i += 5)
-            {
-                var oid = fields[i];
-                var paths = Raw(Record("changed", "", "", oid)).Split(Git.Zero);
-                for (int j = 0; j+1 < paths.Length;)
-                {
-                    string kind = paths[j++];
-                    if (kind.StartsWith("R") || kind.StartsWith("C")) { j++; }
-                    Record("diff", paths[j++], "history", oid);
-                }
-            }
-            snap.root = @"C:\Examples\枝览试用项目";
+            for (int i = 0; i+4 < fields.Length; i += 5) { Revision(fields[i]); }
+            var list = (BranchList)Record("branches");
+            Preview(list, "push", snap.branch);
+            Preview(list, "pull", snap.branch);
+            Preview(list, "pull", "main");
+            Preview(list, "push", "feature/new");
+            SampleLabel(snap);
             replies["ready|||"] = new { initial = snap.root, git = "test-fixture" };
             replies["open|||"] = snap;
             replies["refresh|||"] = snap;

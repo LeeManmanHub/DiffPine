@@ -6,13 +6,13 @@ $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $case = Join-Path $root ('.qa/browser-' + [Guid]::NewGuid().ToString('N').Substring(0,8))
 $null = [IO.Directory]::CreateDirectory($case)
 $sample = Join-Path $case 'sample'
-& "$root/scripts/New-Sample.ps1" -Destination $sample | Out-Null
+& "$root/scripts/New-Sample.ps1" -Destination $sample -WithRemote | Out-Null
 $native = (Get-ChildItem -LiteralPath "$root/native" -Filter '*.cs' | Where-Object { $_.Name -notin @('Desktop.cs','Picker.cs') }).FullName
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $fixture = Join-Path $case 'fixture.exe'
 & $csc /nologo /utf8output /codepage:65001 /platform:x64 /target:exe /r:System.Web.Extensions.dll "/out:$fixture" @native (Join-Path $root 'tests/BrowserFixture.cs')
 if ($LASTEXITCODE) { throw '测试宿主编译失败。' }
-Expand-Archive -LiteralPath "$root/release/ZhiLanGit-0.1.0-win-x64.zip" -DestinationPath $case
+Expand-Archive -LiteralPath "$root/release/ZhiLanGit-0.2.0-win-x64.zip" -DestinationPath $case
 $folder = Join-Path $case 'ZhiLanGit/ui'
 foreach ($file in (Get-ChildItem -LiteralPath "$case/ZhiLanGit" -File -Recurse)) {
     $relative = [IO.Path]::GetRelativePath($case,$file.FullName)

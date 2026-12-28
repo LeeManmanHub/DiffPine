@@ -49,9 +49,10 @@ fn render_lines(
   out : StringBuilder,
   lines : Array[PatchLine],
   pretty : Bool,
+  split : Bool,
 ) -> Unit {
   let pairs = pair_lines(lines)
-  if app.split {
+  if split {
     for pair in pairs {
       out.write_string("<div class='pair'>")
       match pair.0 {
@@ -87,24 +88,43 @@ fn render_lines(
 }
 
 ///|
-fn render_patch(out : StringBuilder) -> Unit {
-  let patch = app.patch
-  let pretty = app.preview.text.length() <= 280000 &&
+/// 同步审阅复用行号与高亮，但不提供区块操作，也不占用工作区的滚动容器。
+fn render_patch(
+  out : StringBuilder,
+  preview~ : Preview = app.preview,
+  patch~ : Patch = app.patch,
+  browsing~ : Bool = false,
+) -> Unit {
+  let pretty = preview.text.length() <= 280000 &&
     patch.plus + patch.minus < 5000
-  let style = (if app.split { " split" } else { " united" }) +
-    (if app.wrap { " wrap" } else { "" })
+  // 审阅整份新增或删除文件时利用全部可用宽度，工作区仍遵循手动选择的布局。
+  let one_side = browsing &&
+    (
+      preview.text.contains("\nnew file mode ") ||
+      preview.text.contains("\ndeleted file mode ")
+    )
+  let split = app.split && !one_side
+  let style = (if split { " split" } else { " united" }) +
+    (if app.wrap || browsing { " wrap" } else { "" })
+  let region = if browsing { "sync-diff-scroll" } else { "diff-scroll" }
   out.write_string(
-    "<div class='scroll diff-scroll\{style}' id='diff-scroll' data-keep>",
+    "<div class='scroll diff-scroll\{style}' id='\{region}' data-keep>",
   )
-  if app.preview.notice != "" {
+  if preview.notice != "" {
     out.write_string(
-      "<div class='notice'>\{icon("alert")}<span>\{h(app.preview.notice)}</span></div>",
+      "<div class='notice'>\{icon("alert")}<span>\{h(preview.notice)}</span></div>",
     )
   }
   if patch.binary {
     out.write_string(
       empty(
-        "file", "二进制文件", "Git 未提供文本差异，可以按整个文件暂存。",
+        "file",
+        "二进制文件",
+        if browsing {
+          "Git 未提供文本差异。"
+        } else {
+          "Git 未提供文本差异，可以按整个文件暂存。"
+        },
       ),
     )
   } else if patch.hunks.is_empty() {
@@ -120,7 +140,7 @@ fn render_patch(out : StringBuilder) -> Unit {
       out.write_string(
         "<div class='hunk' data-block='\{i}'><span class='hunk-number'>\{i+1}/\{patch.hunks.length()}</span><code>\{h(part.heading)}</code>",
       )
-      if app.preview.canHunk && !read_only() {
+      if !browsing && preview.canHunk && !read_only() {
         let idx = i.to_string()
         let staged = app.kind == "index"
         out.write_string("<div class='tools end'>")
@@ -157,12 +177,12 @@ fn render_patch(out : StringBuilder) -> Unit {
         out.write_string("</div>")
       }
       out.write_string("</div>")
-      render_lines(out, part.lines, pretty)
+      render_lines(out, part.lines, pretty, split)
     }
     out.write_string("</div>")
   }
   out.write_string("</div>")
-  if app.split && !app.wrap && !patch.hunks.is_empty() {
+  if !browsing && split && !app.wrap && !patch.hunks.is_empty() {
     out.write_string(
       "<div id='split-scroll' data-keep hidden><div></div></div>",
     )

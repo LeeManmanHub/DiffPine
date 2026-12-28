@@ -1,0 +1,16 @@
+# 在虚拟 DOM 和真实本地 Git 之间走完整的分支与同步流程，不启动任何桌面窗口。@author liy
+[CmdletBinding()]
+param([string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'ZhiLanGit-build'))
+$ErrorActionPreference = 'Stop'
+$root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
+$module = Join-Path ([IO.Path]::GetFullPath($CacheDir)) 'tests-js/node_modules/jsdom'
+if (-not (Test-Path -LiteralPath "$module/package.json")) { throw '请先按 README 在测试缓存目录中安装 jsdom。' }
+$work = Join-Path $root ('.qa/flow-' + [Guid]::NewGuid().ToString('N').Substring(0,12))
+$null = [IO.Directory]::CreateDirectory($work)
+& "$root/scripts/New-Sample.ps1" -Destination "$work/sample" -WithRemote | Out-Null
+$native = (Get-ChildItem -LiteralPath "$root/native" -Filter '*.cs' | Where-Object { $_.Name -notin @('Desktop.cs','Picker.cs') }).FullName
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+& $csc /nologo /utf8output /codepage:65001 /platform:x64 /define:TEST /target:exe /r:System.Web.Extensions.dll "/out:$work/flow.exe" @native (Join-Path $root 'tests/FlowHost.cs')
+if ($LASTEXITCODE) { throw '同步流程测试编译失败。' }
+& node "$root/tests/flow.cjs" $module $work "$root/release/ZhiLanGit/ui"
+if ($LASTEXITCODE) { throw "流程测试失败，样例保留在 $work" }

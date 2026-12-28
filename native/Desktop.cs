@@ -141,7 +141,7 @@ namespace ZhiLan
             }
             switch (req.action)
             {
-                case "refresh": case "diff": case "changed": case "log": case "records": break;
+                case "refresh": case "diff": case "changed": case "log": case "records": case "branches": break;
                 default: modifying = true; break;
             }
             return await Task.Run(() => repo.Dispatch(req));

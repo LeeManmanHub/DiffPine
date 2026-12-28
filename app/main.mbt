@@ -48,6 +48,31 @@ fn event(key : String, data : String) -> Unit {
     "folder" => signal("folder", {}, "")
     "backup-folder" => signal("folder", { "kind": "backup" }, "")
     "refresh" => refresh()
+    "branches" | "push" | "pull" => load_refs(key)
+    "branch-pane" => {
+      refs.pane = data
+      refs.query = ""
+      branch_dialog()
+    }
+    "branch-filter" => branch_filter(data)
+    "branch-fetch" => remote_refresh()
+    "branch-new" => branch_form("new", "")
+    "branch-local" => branch_form("local", data)
+    "branch-remote" => branch_form("remote", data)
+    "branch-back" => branch_dialog()
+    "switch-confirm" => switch_confirm(data)
+    "remote-name" => choose_remote(data)
+    "remote-target" => remote_target(data)
+    "sync-track" => refs.track = data == "1"
+    "sync-inspect" => inspect_sync()
+    "sync-back" => sync_dialog()
+    "plan-commit" => review_in_plan(data)
+    "plan-file" => select_plan_file(data)
+    "plan-back" => if refs.plan is Some(plan) { plan_dialog(plan) }
+    "reload-repo" => {
+      close_dialog()
+      refresh()
+    }
     "activate" => refresh(automatic=true)
     "records" => records()
     "recover" => recover_file(data)
@@ -125,7 +150,7 @@ fn event(key : String, data : String) -> Unit {
     "commit" => submit()
     "message" => {
       app.draft = data
-      save("draft:" + app.repo.root, data)
+      save(branch_key("draft", app.repo), data)
     }
     "undo" => undo_or_revert(true)
     "revert" => undo_or_revert(false)

@@ -11,6 +11,19 @@ fn tab_button(
 }
 
 ///|
+/// 显示最近一次获取的上游差异。真正的同步范围由预览重新核对。
+fn sync_tool(key : String, label : String, direction : String) -> String {
+  let n = tracking_count(app.repo.tracking, direction)
+  let count = if n > 0 { "<em>\{n}</em>" } else { "" }
+  let tip = if read_only() {
+    "当前仓库处于只读状态"
+  } else {
+    label + " · " + tracking_label(app.repo.tracking) + "（本地记录）"
+  }
+  "<button class='btn sync-button' data-action='\{key}' title='\{h(tip)}'\{disabled(read_only())}>\{icon(key)}<span>\{label}</span>\{count}</button>"
+}
+
+///|
 fn render_header() -> Unit {
   let out = StringBuilder()
   out.write_string(logo())
@@ -19,7 +32,7 @@ fn render_header() -> Unit {
       "<div class='repo-tools'><button class='repo' data-action='open' title='\{h(app.repo.root)}'>\{icon("folder")}<b>\{h(app.repo.name)}</b>\{icon("down")}</button>",
     )
     out.write_string(
-      "<button class='branch' data-action='folder' title='在资源管理器中打开仓库  ·  \{h(app.repo.tracking)}'>\{icon("branch")}<span>\{h(app.repo.branch)}</span></button></div><nav>",
+      "<button class='branch' data-action='branches' title='切换分支  Ctrl+B  ·  \{h(app.repo.branch)}'>\{icon("branch")}<span>\{h(app.repo.branch)}</span>\{icon("down")}</button></div><nav>",
     )
     out.write_string(
       tab_button("work", "tree", "工作区", app.files.length()),
@@ -31,6 +44,12 @@ fn render_header() -> Unit {
     out.write_string("</nav>")
   }
   out.write_string("<div class='tools end'>")
+  if app.repo.root != "" {
+    out.write_string("<div class='sync-tools'>")
+    out.write_string(sync_tool("pull", "拉取", "behind"))
+    out.write_string(sync_tool("push", "推送", "ahead"))
+    out.write_string("</div>")
+  }
   out.write_string(button("open", "open", "", "打开仓库  Ctrl+O"))
   if app.repo.root != "" {
     out.write_string(button("refresh", "refresh", "", "刷新仓库  F5"))
@@ -143,7 +162,7 @@ fn render_footer() -> Unit {
   }
   let out = StringBuilder()
   out.write_string(
-    "<div class='statusline'><span class='led\{active(read_only())}'></span>\{h(note)}<span class='sep'></span><button data-action='copy-head' title='复制 HEAD 提交编号'>\{icon("commit")}\{head}</button><span class='track'>\{h(app.repo.tracking)}</span></div>",
+    "<div class='statusline'><span class='led\{active(read_only())}'></span>\{h(note)}<span class='sep'></span><button data-action='copy-head' title='复制 HEAD 提交编号'>\{icon("commit")}\{head}</button><span class='track'>\{h(tracking_label(app.repo.tracking))}</span></div>",
   )
   out.write_string(
     "<div class='review-progress'><span>已审阅 \{seen} / \{total}</span><progress value='\{seen}' max='\{if total == 0 { 1 } else { total }}'></progress>",

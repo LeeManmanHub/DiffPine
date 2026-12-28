@@ -15,7 +15,9 @@
       const file = req.action === 'diff' || req.action === 'log' ? req.path || '' : '';
       const kind = req.action === 'diff' ? req.kind : '';
       const revision = req.action === 'changed' || kind === 'history' ? req.oid : '';
-      const key = [req.action, file, kind, revision].join('|');
+      const key = req.action === 'syncPreview'
+        ? [req.action, req.kind, req.remote, req.target].join('|')
+        : [req.action, file, kind, revision].join('|');
       const ok = Object.hasOwn(replies, key);
       const data = ok ? replies[key] : '浏览器回归页只开放已录制的只读操作。';
       queueMicrotask(() => channel.dispatchEvent(new MessageEvent('message', {

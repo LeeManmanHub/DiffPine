@@ -177,6 +177,9 @@
           dialog.dataset.mode = text;
           if (!dialog.open) { dialog.showModal(); }
           if (text === 'open') { dialog.querySelector('input')?.focus(); }
+          if (text === 'branches') { byId('branch-filter')?.focus(); }
+          if (text === 'branch-form') { byId('local-name')?.focus(); }
+          if (text === 'plan') { dialog.querySelector('[data-action=sync-back]')?.focus(); }
           if (text === 'confirm') { dialog.querySelector('.modal-foot [data-action=dismiss]')?.focus(); }
         }
         break;
@@ -185,6 +188,11 @@
         item?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
         break;
       }
+      case 'plan-file':
+        for (const row of dialog.querySelectorAll('[data-action=plan-file]')) {
+          row.classList.toggle('active', row.dataset.value === text);
+        }
+        break;
       case 'block': moveBlock(text); break;
     }
   }
@@ -207,7 +215,7 @@
   });
 
   function inputChanged(target) {
-    if (target.id === 'message' || target.id === 'filter') { send(target.id, target.value); }
+    if (['message', 'filter', 'branch-filter', 'remote-target'].includes(target.id)) { send(target.id, target.value); }
     if (target.id === 'log-input' && !target.value) { send('search-log'); }
   }
   document.addEventListener('compositionstart', () => { composing = true; });
@@ -216,7 +224,8 @@
     if (!event.isComposing && !composing) { inputChanged(event.target); }
   });
   document.addEventListener('change', event => {
-    if (event.target.id === 'scope') { send('scope', event.target.value); }
+    if (['scope', 'remote-name'].includes(event.target.id)) { send(event.target.id, event.target.value); }
+    if (event.target.id === 'sync-track') { send('sync-track', event.target.checked ? '1' : ''); }
   });
   window.addEventListener('focus', () => {
     clearTimeout(activated);
@@ -232,11 +241,17 @@
     const editing = target.matches('input, textarea, select');
     let command = '';
     if (key === 'enter' && (target.id === 'path' || target.id === 'welcome-path')) { command = 'by-path'; }
+    else if (dialog.open && key === 'enter' && target.id === 'local-name') {
+      event.preventDefault();
+      dialog.querySelector('[data-action=switch-confirm]')?.click();
+      return;
+    }
     else if (dialog.open) { return; }
     else if (event.ctrlKey && key === 'o') { command = 'open'; }
     else if (body.dataset.page === 'welcome') { return; }
     else if (!editing && event.ctrlKey && event.shiftKey && key === 'c') { command = 'copy-full'; }
     else if (!editing && event.ctrlKey && event.shiftKey && key === 'e') { command = 'reveal'; }
+    else if (event.ctrlKey && key === 'b') { command = 'branches'; }
     else if (event.ctrlKey && key === 'p') {
       event.preventDefault();
       byId('filter')?.focus();

@@ -184,7 +184,7 @@ fn toggle_seen() -> Unit {
       app.reviewed.remove(keys[i])
     }
   }
-  save("reviewed:" + app.repo.root, Json(app.reviewed).stringify())
+  save(branch_key("reviewed", app.repo), Json(app.reviewed).stringify())
   update_seen()
   if app.filter == "unseen" {
     choose_visible(app.focus, reveal=true)
@@ -356,16 +356,39 @@ fn remember(root : String) -> Unit {
 }
 
 ///|
+/// 同一项目的不同分支各自保存草稿和已阅标记，仓库路径不含竖线。
+fn branch_key(kind : String, snap : Snapshot) -> String {
+  kind + ":branch:" + snap.root + "|" + snap.branch
+}
+
+///|
+/// 旧版按仓库保存，首次打开时迁移到当前分支。确认写入后才清掉旧值。
+fn migrate_pref(kind : String, snap : Snapshot) -> Unit {
+  let old = kind + ":" + snap.root
+  let key = branch_key(kind, snap)
+  let text = load(old)
+  if text != "" && load(key) == "" {
+    save(key, text)
+    if load(key) == text {
+      save(old, "")
+    }
+  }
+}
+
+///|
 /// 按操作种类保留当前文件和草稿。提交成功后回到剩余改动。
 fn accept(snap : Snapshot, reason : String) -> Unit {
   let previous = app.focus
   app.epoch += 1
   app.serial += 1
+  let changed = app.repo.branch != snap.branch || app.repo.root != snap.root
   app.repo = snap
   app.files = parse_status(snap.raw)
-  if reason == "open" {
-    app.reviewed = read_saved("reviewed:" + snap.root, {})
-    app.draft = load("draft:" + snap.root)
+  if reason == "open" || changed || reason == "switch" {
+    migrate_pref("draft", snap)
+    migrate_pref("reviewed", snap)
+    app.reviewed = read_saved(branch_key("reviewed", snap), {})
+    app.draft = load(branch_key("draft", snap))
     app.selections.clear()
     remember(snap.root)
     app.log_path = ""
@@ -376,7 +399,7 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
   }
   if reason == "commit" {
     app.draft = ""
-    save("draft:" + snap.root, "")
+    save(branch_key("draft", snap), "")
   }
   if reason == "commit" ||
     reason == "undo" ||

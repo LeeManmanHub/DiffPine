@@ -1,0 +1,110 @@
+/* 日常同步入口、分支选择器和操作预览。@author liy */
+header .branch .i:last-child { width: 13px; color: var(--faded); }
+header .branch span { color: var(--body); }
+header .sync-tools { display: flex; align-items: center; height: 24px; flex: none; gap: 2px; padding-right: 9px; margin-right: 4px; border-right: 1px solid var(--line); }
+header .tools .sync-button { gap: 5px; padding: 0 9px; height: 32px; font-size: 13px; }
+header .tools .sync-button .i { width: 16px; height: 16px; color: var(--accent); }
+.sync-button em { font: 600 11px/18px var(--ui); color: var(--accent); background: var(--accent-bg); padding-inline: 5px; min-width: 18px; border-radius: 6px; }
+dialog[data-mode=progress] .modal-head .btn { display: none; }
+dialog[data-mode=branches], dialog[data-mode=plan] { width: min(620px,90vw); }
+dialog[data-mode=branches] .modal-body { display: flex; flex-direction: column; gap: 13px; padding: 16px 21px 12px; }
+dialog[data-mode=branches] .modal-foot small { margin-right: auto; }
+.ref-top, .remote-choice, .branch-entry, .remote-address, .plan-head, .plan-entry, .sync-target, .sync-route, .sync-route span, .upstream-note, .track-choice label { display: flex; align-items: center; gap: 9px; }
+.ref-top { justify-content: space-between; }
+.ref-top .segments .btn { height: 29px; padding: 0 13px; }
+.remote-choice select { height: 32px; padding-block: 0; max-width: 38%; }
+.remote-choice small { flex: 1; direction: ltr; text-align: left; unicode-bidi: isolate; }
+.modal-body .finder.ref-finder { margin: 0; }
+.modal-body .ref-finder input { height: 34px; font-size: 13px; }
+.branch-list { max-height: min(335px, 42vh); min-height: min(185px, 32vh); margin-inline: -5px; padding: 0 5px; }
+.branch-entry { width: 100%; padding: 9px 12px; border-radius: 7px; gap: 12px; color: var(--body); }
+.branch-entry > .i, .plan-entry > .i { color: var(--faded); }
+.branch-entry:hover:not(:disabled) { background: var(--soft); color: var(--text); }
+.branch-entry.active { background: var(--accent-bg); color: var(--accent); opacity: 1; }
+.branch-entry.active > .i { color: inherit; }
+.branch-entry > .truncate, .plan-entry > .truncate { flex: 1; }
+.branch-entry b, .plan-entry b { display: block; font-weight: 600; }
+.branch-entry .truncate small, .plan-entry small { display: block; margin-top: 4px; }
+.branch-upstream { font: 12px var(--ui); color: var(--faded); max-width: 34%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.branch-upstream span, .branch-upstream small { display: block; text-align: right; overflow: hidden; text-overflow: ellipsis; }
+.branch-upstream small { margin-top: 3px; color: var(--accent); }
+.branch-here { font-weight: 600; font-size: 12px; }
+.modal-body code { font: 12px var(--mono); font-variant-numeric: tabular-nums; color: var(--faded); user-select: text; }
+.sync-route { display: grid; grid-template-columns: minmax(0,1fr) auto minmax(0,1fr); gap: 12px; }
+.sync-route > .i { color: var(--accent); width: 19px; }
+.sync-route span, .sync-target { padding: 11px 13px; background: var(--panel); border: 1px solid var(--line); border-radius: 8px; }
+.sync-route span { height: 100%; }
+.sync-route span:last-child { background: var(--accent-bg); color: var(--accent); border-color: transparent; }
+.sync-route b, .sync-target strong { min-width: 0; font-weight: 600; overflow-wrap: anywhere; user-select: text; }
+.sync-target small { flex: none; margin-right: 3px; }
+.sync-target > .i { color: var(--accent); }
+.sync-target code { margin-left: auto; }
+.sync-inputs { display: grid; grid-template-columns: minmax(100px,32%) 1fr; gap: 12px; }
+.ref-label { display: flex; flex-direction: column; min-width: 0; gap: 7px; color: var(--body); font-size: 12px; margin-top: 17px; }
+.ref-label input, .ref-label select { height: 36px; color: var(--text); width: 100%; font-size: 13px; user-select: text; }
+.remote-address { align-items: flex-start; gap: 7px; margin-top: 10px; color: var(--faded); font-size: 12px; line-height: 1.6; user-select: text; overflow-wrap: anywhere; }
+.remote-address .i { margin-top: 2px; width: 15px; height: 15px; }
+.track-choice { margin-top: 17px; }
+.track-choice label { cursor: pointer; overflow-wrap: anywhere; }
+.track-choice input { width: 15px; height: 15px; flex: none; accent-color: var(--brand); }
+.upstream-note { color: var(--accent); }
+.sync-warning, .sync-hint { display: flex; gap: 9px; padding: 11px 13px; border-radius: 7px; margin-top: 15px; background: var(--warning-bg); color: var(--warning); }
+.sync-warning:first-child { margin-top: 0; }
+.sync-hint { background: var(--accent-bg); color: var(--accent); }
+.sync-warning .i, .sync-hint .i { margin-top: 3px; }
+.plan-head { margin: 18px 0 7px; }
+.plan-entry { width: 100%; padding: 10px 6px; border-top: 1px solid var(--faint); border-radius: 5px; }
+.plan-entry:hover, .plan-file:hover, .plan-tree summary:hover { background: var(--soft); }
+dialog[data-mode=plan-review] { width: min(1190px,94vw); height: min(830px,90vh); max-height: 94vh; }
+dialog[data-mode=plan-review] .modal-body { display: flex; flex-direction: column; flex: 1; padding: 0; overflow: hidden; }
+dialog[data-mode=plan-review] .modal-foot small { margin-right: auto; }
+.commit-caption, .plan-path, .plan-tree summary, .plan-file { display: flex; align-items: center; gap: 8px; }
+.commit-caption { flex: none; padding: 12px 21px; border-bottom: 1px solid var(--line); justify-content: space-between; user-select: text; }
+.commit-caption small { white-space: nowrap; flex: none; max-width: 43%; overflow: hidden; text-overflow: ellipsis; }
+.plan-review { display: flex; min-height: 0; flex: 1; }
+.plan-tree { width: clamp(220px,27%,340px); flex: none; background: var(--panel); border-right: 1px solid var(--line); padding: 10px 7px; }
+.plan-tree summary, .plan-file { cursor: pointer; width: 100%; height: 30px; padding: 0 7px; gap: 7px; font-size: 12px; border-radius: 5px; }
+.plan-tree summary { list-style: none; }
+.plan-tree summary b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.plan-tree summary .i:first-child { width: 13px; color: var(--light); }
+.plan-tree details[open] > summary .i:first-child { transform: rotate(90deg); }
+.plan-tree summary .i:nth-child(2) { color: var(--info); }
+.plan-tree summary small, .plan-file .status { margin-left: auto; }
+.plan-tree details > div { padding-left: 9px; margin-left: 12px; border-left: 1px solid var(--line); }
+.plan-file { padding-left: 12px; }
+.plan-file.active { background: var(--accent-bg); color: var(--accent); }
+#plan-file-body { display: flex; flex: 1; flex-direction: column; min-width: 0; }
+.plan-path { flex: none; height: 42px; padding-inline: 14px; user-select: text; }
+.plan-path b { font-weight: 500; }
+.plan-path .counts { margin-left: auto; }
+#sync-diff-scroll { border-top: 1px solid var(--line); }
+#sync-diff-scroll .code-line code { color: inherit; font: inherit; }
+#sync-diff-scroll .hunk code { color: inherit; }
+@media (max-height: 620px) {
+  dialog[data-mode=plan-review] { height: 94vh; }
+  .commit-caption { padding-block: 8px; }
+}
+.plan-entry b { font-size: 13px; font-weight: 500; }
+@media (max-width: 1280px) {
+  header .sync-tools { padding-right: 4px; margin-right: 2px; }
+  header .tools .sync-button { padding-inline: 6px; }
+  header:has(.sync-tools) nav { margin-left: 0; }
+}
+@media (max-width: 1100px) {
+  header .sync-tools + [data-action=open], header:has(.sync-tools) .brand strong { display: none; }
+  header:has(.sync-tools) .repo-tools { border-left: 0; padding-left: 0; }
+  header .sync-tools { gap: 0; }
+}
+@media (max-width: 960px) {
+  header:has(.sync-tools) nav .tab .i { display: none; }
+  header .tools .sync-button { gap: 4px; padding-inline: 5px; font-size: 12px; }
+}
+@media (max-width: 825px) {
+  header:has(.sync-tools) .brand, header .repo-tools .i:last-child, header .tools .sync-button .i { display: none; }
+  header:has(.sync-tools) { gap: 5px; }
+}
+@media (max-height: 620px) {
+  dialog[data-mode=branches], dialog[data-mode=plan], dialog[data-mode=sync] { max-height: 94vh; }
+  #dialog .modal-foot, #dialog .modal-head { padding-block: 10px; }
+  #dialog[data-mode=branches] .modal-body { padding-block: 12px; gap: 9px; }
+}

@@ -1,6 +1,7 @@
 /* 桌面基础色、工具条和目录树。@author liy */
 @import "./diff.css";
 @import "./dialogs.css";
+@import "./sync.css";
 
 :root {
   color-scheme: light;

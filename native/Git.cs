@@ -28,6 +28,10 @@ namespace ZhiLan
         public string version { get; set; }
         public int hunk { get; set; }
         public string ticket { get; set; }
+        public string remote { get; set; }
+        public string target { get; set; }
+        public string source { get; set; }
+        public bool track { get; set; }
     }
 
     // 仅读取必要长度，但始终排空标准流，避免 Git 阻塞。
@@ -153,6 +157,9 @@ namespace ZhiLan
             { start.EnvironmentVariables.Remove(key); }
             start.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0";
             start.EnvironmentVariables["GIT_NO_LAZY_FETCH"] = "1";
+            // 使用本机已经配置的 SSH 或凭据管理器，后台任务不拉起登录窗口。
+            start.EnvironmentVariables["GCM_INTERACTIVE"] = "Never";
+            start.EnvironmentVariables["SSH_ASKPASS_REQUIRE"] = "never";
             start.EnvironmentVariables["LC_ALL"] = "C";
             if (!write) { start.EnvironmentVariables["GIT_OPTIONAL_LOCKS"] = "0"; }
             using (var proc = Process.Start(start))

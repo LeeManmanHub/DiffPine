@@ -100,11 +100,16 @@ namespace ZhiLan
                 case "log": return Log(req);
                 case "changed": return Changed(req.oid);
                 case "diff": return Diff(req);
+                case "branches": return Branches();
             }
             Verify(req, true);
             string notice;
             switch (req.action)
             {
+                case "syncPreview": return InspectSync(req);
+                case "syncApply": notice = ApplySync(req); break;
+                case "fetch": notice = FetchBranches(req); break;
+                case "switch": notice = SwitchBranch(req); break;
                 case "stage": SelectFiles(req, true); notice = "已暂存所选文件"; break;
                 case "unstage": SelectFiles(req, false); notice = "已取消暂存，工作区文件保留"; break;
                 case "commit": notice = Commit(req); break;

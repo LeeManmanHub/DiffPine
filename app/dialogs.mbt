@@ -1,6 +1,8 @@
 ///|
 /// 模态窗口统一拦截写入前的确认、设置和恢复操作。@author liy
 fn close_dialog() -> Unit {
+  refs.plan = None
+  refs.revision = ""
   app.dialog = ""
   app.confirm = None
   effect("dialog", "")
@@ -122,6 +124,7 @@ fn settings() -> Unit {
   for
     pair in [
       ("打开仓库", "Ctrl O"),
+      ("切换分支", "Ctrl B"),
       ("搜索文件", "Ctrl P"),
       ("刷新仓库", "F5"),
       ("上个 / 下个文件", "K / J"),
@@ -135,7 +138,7 @@ fn settings() -> Unit {
     out.write_string("<span>\{pair.0}<kbd>\{pair.1}</kbd></span>")
   }
   out.write_string(
-    "</div><p class='subtle'>枝览 Git 0.1.0　·　MoonBit / Windows x64<br>直接使用本机 Git。提交、审阅标记和回滚备份保留在本机。</p>",
+    "</div><p class='subtle'>枝览 Git 0.2.0　·　MoonBit / Windows x64<br>提交只写入本地。手动获取、拉取或推送时才连接远端。</p>",
   )
   modal("settings", "显示与快捷键", out.to_string())
 }
