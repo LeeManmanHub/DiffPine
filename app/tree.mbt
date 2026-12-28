@@ -1,0 +1,102 @@
+///|
+/// 一次走过所有路径，累计每层的文件数、可提交数和审阅进度。@author liy
+struct Folder {
+  path : String
+  dirs : Map[String, Folder]
+  files : Array[Change]
+  mut count : Int32
+  mut staged : Int32
+  mut partial : Int32
+  mut conflicts : Int32
+  mut seen : Int32
+}
+
+///|
+fn Folder::new(path : String) -> Folder {
+  {
+    path,
+    dirs: {},
+    files: [],
+    count: 0,
+    staged: 0,
+    partial: 0,
+    conflicts: 0,
+    seen: 0,
+  }
+}
+
+///|
+fn Folder::include(self : Folder, file : Change, reviewed : Bool) -> Unit {
+  self.count += 1
+  self.staged += file.staged().to_int()
+  self.partial += file.partial().to_int()
+  self.conflicts += file.conflict().to_int()
+  self.seen += reviewed.to_int()
+}
+
+///|
+/// 三态复选框只反映实际索引。部分暂存的文件不可看作已全部选中。
+fn Folder::check(self : Folder) -> String {
+  if self.count == self.conflicts {
+    "locked"
+  } else if self.staged == 0 {
+    "off"
+  } else if self.staged == self.count - self.conflicts && self.partial == 0 {
+    "on"
+  } else {
+    "mixed"
+  }
+}
+
+///|
+fn make_tree(files : Array[Change], seen : Map[String, Bool]) -> Folder {
+  let root = Folder::new("")
+  for file in files {
+    let reviewed = seen.get_or_default(file.path, false)
+    let mut node = root
+    node.include(file, reviewed)
+    let parts = file.path.split("/").to_array()
+    for i = 0; i + 1 < parts.length(); i = i + 1 {
+      let name = parts[i].to_owned()
+      let prefix = if node.path == "" { name } else { node.path + "/" + name }
+      node = node.dirs.get_or_init(name, () => Folder::new(prefix))
+      node.include(file, reviewed)
+    }
+    node.files.push(file)
+  }
+  root
+}
+
+///|
+/// 路径搜索支持旧文件名，多词按空格交集匹配。
+fn matches(file : Change, query : String) -> Bool {
+  if query == "" {
+    return true
+  }
+  let text = (file.path + " " + file.old).to_lower()
+  for word in query.to_lower().split(" ") {
+    if !text.contains(word) {
+      return false
+    }
+  }
+  true
+}
+
+///|
+/// 树与列表共用稳定的文件顺序，用于键盘导航和“下个未审”。
+fn Folder::ordered(self : Folder) -> Array[Change] {
+  let items : Array[Change] = []
+  fn visit(dir : Folder) -> Unit {
+    let dirs = dir.dirs.values().to_array()
+    dirs.sort_by_key(d => d.path.to_lower())
+    for child in dirs {
+      visit(child)
+    }
+    dir.files.sort_by_key(f => f.path.to_lower())
+    for file in dir.files {
+      items.push(file)
+    }
+  }
+  visit(self)
+  items
+}

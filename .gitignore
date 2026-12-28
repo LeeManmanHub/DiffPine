@@ -1,0 +1,14 @@
+/_build/
+/target/
+/.mooncakes/
+/.deps/
+/release/
+/.qa/
+/artifacts/
+.idea/
+.vscode/
+*.user
+*.tmp
+*.log
+Thumbs.db
+.DS_Store
