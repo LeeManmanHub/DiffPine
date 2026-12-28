@@ -111,3 +111,53 @@ test "index deletion and untracked reappearance share one row" {
   assert_eq(files[0].kind(false), "?")
   assert_eq(files[0].kind(true), "D")
 }
+
+///|
+test "alphabetic directory ordering independent of path length" {
+  let tree = make_tree(
+    parse_status(
+      [" M users/index.vue", " M orders/index.vue", " M api/config.json", ""].join(
+        nul,
+      ),
+    ),
+    {},
+  )
+  let files = tree.ordered()
+  assert_eq(files[0].path, "api/config.json")
+  assert_eq(files[1].path, "orders/index.vue")
+  assert_eq(files[2].path, "users/index.vue")
+}
+
+///|
+test "Git text is escaped in path attributes and code" {
+  assert_eq(h("研发 & 'a' <x>"), "研发 &amp; &#39;a&#39; &lt;x&gt;")
+  assert_false(syntax("<img onerror='bad'>").contains("<img"))
+  assert_false(action("select", "a' onclick='bad").contains(" onclick='bad"))
+}
+
+///|
+test "word-level differences preserve Unicode character boundaries" {
+  assert_eq(
+    changed_text("修改 🚀 格式", "修改 📚 格式"),
+    "修改 <mark>🚀</mark> 格式",
+  )
+  assert_true(
+    changed_text("订单 total = 25", "订单 total = 10").contains(
+      "<mark>25</mark>",
+    ),
+  )
+}
+
+///|
+test "search supports Chinese, mixed-case paths and empty result" {
+  let list = parse_status(
+    [
+      " M web/Orders/index.vue", " M web/users/index.vue", "?? docs/审阅清单.md",
+      "",
+    ].join(nul),
+  )
+  assert_eq(list.filter(f => matches(f, "index.vue")).length(), 2)
+  assert_eq(list.filter(f => matches(f, "orders INDEX.VUE")).length(), 1)
+  assert_eq(list.filter(f => matches(f, "审阅 清单")).length(), 1)
+  assert_eq(list.filter(f => matches(f, "does-not-exist")).length(), 0)
+}

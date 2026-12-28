@@ -115,9 +115,27 @@
     const preserve = focus?.id && region.contains(focus);
     const selection = preserve && 'selectionStart' in focus ? [focus.selectionStart, focus.selectionEnd] : null;
     const positions = Array.from(region.querySelectorAll('[data-keep]'), node => [node.id, node.scrollLeft, node.scrollTop]);
-    region.innerHTML = html;
+    // 输入路径时只更新标题和结果列表。保留原输入节点，让输入法、撤销栈和选区不被中断。
+    const finder = preserve && focus.matches('input[type=search]') ? focus.closest('.finder') : null;
+    let keptInput = false;
+    if (finder && finder.parentElement === region) {
+      const update = document.createElement('template');
+      update.innerHTML = html;
+      const fresh = update.content.querySelector('.finder');
+      const input = fresh?.querySelector('input');
+      if (input?.id === focus.id && input.value === focus.value) {
+        const title = fresh.previousElementSibling;
+        while (finder.previousSibling) { finder.previousSibling.remove(); }
+        while (finder.nextSibling) { finder.nextSibling.remove(); }
+        if (title) { finder.before(title); }
+        fresh.remove();
+        finder.after(update.content);
+        keptInput = true;
+      }
+    }
+    if (!keptInput) { region.innerHTML = html; }
     if (id === 'review') { connectDiff(); }
-    if (preserve) {
+    if (preserve && !keptInput) {
       const replacement = byId(focus.id);
       replacement?.focus({ preventScroll: true });
       if (selection && replacement?.setSelectionRange) { replacement.setSelectionRange(...selection); }
