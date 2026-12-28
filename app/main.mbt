@@ -150,6 +150,15 @@ fn event(key : String, data : String) -> Unit {
     "more-log" => fetch_log(more=true)
     "revision" => choose_commit(data)
     "copy-file" => copy_text(app.focus)
+    "copy-full" =>
+      if app.focus != "" {
+        copy_text(
+          app.repo.root.trim_end(chars="\\").to_owned() +
+          "\\" +
+          app.focus.replace_all(old="/", new="\\"),
+        )
+      }
+    "reveal" => if app.focus != "" { signal("reveal", current_payload(), "") }
     "copy-head" => copy_text(app.repo.head)
     "copy-rev" => copy_text(app.selected)
     "seen" => toggle_seen()

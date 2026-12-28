@@ -40,7 +40,7 @@ fn diff_row(
   } else {
     syntax(row.text)
   }
-  "<div class='code-line \{style}'>\{before}\{after}<span class='sign'>\{h(row.sign)}</span><code>\{code}</code></div>"
+  "<div class='code-line \{style}'>\{before}\{after}<span class='sign'>\{h(row.sign)}</span><code><span class='fragment'>\{code}</span></code></div>"
 }
 
 ///|
@@ -162,6 +162,11 @@ fn render_patch(out : StringBuilder) -> Unit {
     out.write_string("</div>")
   }
   out.write_string("</div>")
+  if app.split && !app.wrap && !patch.hunks.is_empty() {
+    out.write_string(
+      "<div id='split-scroll' data-keep hidden><div></div></div>",
+    )
+  }
 }
 
 ///|
@@ -233,7 +238,16 @@ fn file_toolbar(out : StringBuilder, file : Change) -> Unit {
   out.write_string(
     "<div class='file-toolbar'>\{file_icon(file.path)}<div class='breadcrumb' title='\{h(file.path)}'>\{dir}<b>\{h(filename(file.path))}</b></div>",
   )
-  out.write_string(button("copy-file", "copy", "", "复制相对路径"))
+  out.write_string(
+    button(
+      "copy-file", "copy", "", "复制相对路径 · Ctrl+Shift+C 复制完整路径",
+    ),
+  )
+  out.write_string(
+    button(
+      "reveal", "folder-open", "", "在资源管理器中定位  Ctrl+Shift+E",
+    ),
+  )
   if !is_past() {
     out.write_string(
       button("file-history", "history", "", "只看这个文件的提交历史"),

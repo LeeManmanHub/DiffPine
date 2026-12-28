@@ -66,6 +66,7 @@ struct Record {
   before : String
   after : String
   restored : Bool
+  index : Bool
 }
 
 ///|

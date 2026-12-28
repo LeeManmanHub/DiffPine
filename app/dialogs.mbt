@@ -129,6 +129,8 @@ fn settings() -> Unit {
       ("下个未审", "N"),
       ("上个 / 下个区块", "[ / ]"),
       ("确认提交清单", "Ctrl ↵"),
+      ("复制完整路径", "Ctrl Shift C"),
+      ("定位文件", "Ctrl Shift E"),
     ] {
     out.write_string("<span>\{pair.0}<kbd>\{pair.1}</kbd></span>")
   }
@@ -143,7 +145,7 @@ fn records() -> Unit {
   request("records", {}, fn(data : Records) {
     let out = StringBuilder()
     out.write_string(
-      "<p class='subtle'>回滚前会备份原始文件。若此后又有编辑，枝览会保留新内容。最近 100 条记录显示在这里，磁盘备份不会自动删除。</p>",
+      "<p class='subtle'>覆盖文件或部分暂存内容前会保留备份。恢复前会检查是否有新的修改。最近 100 条记录显示在这里，磁盘备份不会自动删除。</p>",
     )
     if data.items.is_empty() {
       out.write_string(
@@ -160,13 +162,15 @@ fn records() -> Unit {
       } else {
         "恢复"
       }
-      let effect = if item.before == "missing" {
+      let effect = if item.index {
+        "恢复暂存版本"
+      } else if item.before == "missing" {
         "恢复为不存在"
       } else {
         "恢复原文件"
       }
       out.write_string(
-        "<div class='record'><div class='truncate'><b title='\{h(item.path)}'>\{h(item.path)}</b><small>\{h(item.date)} · \{h(item.label)}</small></div>",
+        "<div class='record'><div class='truncate'><b title='\{h(item.path)}'>\{h(item.path)}</b><small>\{h(local_date(item.date))} · \{h(item.label)}</small></div>",
       )
       out.write_string(
         button(
@@ -174,7 +178,11 @@ fn records() -> Unit {
           "recover",
           title,
           effect,
-          data=item.ticket + "|" + item.before + "|" + item.path,
+          data=item.ticket +
+            "|" +
+            (if item.index { "index" } else { item.before }) +
+            "|" +
+            item.path,
           cls="outlined",
           off=item.restored || item.after == "" || read_only(),
         ),

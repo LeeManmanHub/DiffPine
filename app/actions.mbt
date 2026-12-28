@@ -36,7 +36,7 @@ fn stage(files : Array[Change], adding : Bool) -> Unit {
     } else {
       "取消这些文件的全部暂存"
     }
-    let note = "清单里有部分暂存的文件。此操作会替换已选文件的暂存版本，工作区不变。也可以返回，逐块选择需要的改动。"
+    let note = "清单里有部分暂存的文件。将先备份原暂存版本，再替换这些文件的暂存内容，工作区不变。也可以返回，逐块选择需要的改动。"
     confirm(
       what + "？",
       confirm_path(paths.join("\n"), note),
@@ -172,14 +172,20 @@ fn recover_file(value : String) -> Unit {
   if parts.length() != 3 {
     return
   }
-  let note = if parts[1] == "missing" {
+  let note = if parts[1] == "index" {
+    "只恢复这份暂存版本，保留工作区文件。如果暂存内容或当前提交已变化，将自动停止。"
+  } else if parts[1] == "missing" {
     "回滚前此文件不存在。恢复时会备份并移除由枝览还原的文件。如果已有新改动，将自动停止。"
   } else {
     "将文件恢复到这次回滚之前，暂存区不会改变。如果已有新改动，将自动停止。"
   }
   let ticket = parts[0].to_owned()
   confirm(
-    "恢复到回滚前？",
+    if parts[1] == "index" {
+      "恢复原暂存版本？"
+    } else {
+      "恢复到回滚前？"
+    },
     confirm_path(parts[2].to_owned(), note),
     "恢复",
     () => write_git("recover", { "ticket": Json(ticket) }),

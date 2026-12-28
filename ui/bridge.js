@@ -27,6 +27,17 @@
   function note(text, error) {
     const toast = byId('toast');
     clearTimeout(notifyTimer);
+    if (dialog.open) {
+      let hint = dialog.querySelector('.dialog-note');
+      if (!hint) {
+        hint = document.createElement('div');
+        hint.className = 'dialog-note';
+        hint.setAttribute('role', 'alert');
+        dialog.querySelector('.modal-head')?.after(hint);
+      }
+      hint.textContent = text;
+      return;
+    }
     toast.textContent = text;
     toast.className = error ? 'error' : '';
     toast.hidden = false;
@@ -52,6 +63,51 @@
     initialized = true;
   });
 
+  // 差异很长时，左右两栏共享水平滚动条。行号和区块操作固定在可见区域。
+  // 推迟到下一帧再写入几何属性，避免同帧内触发 ResizeObserver 循环。
+  let resizeFrame = 0;
+  const diffSize = new ResizeObserver(() => {
+    cancelAnimationFrame(resizeFrame);
+    resizeFrame = requestAnimationFrame(adjustDiff);
+  });
+  let measured = 0;
+  function adjustDiff() {
+    const view = byId('diff-scroll');
+    if (!view) { return; }
+    if (view.classList.contains('united') && !view.classList.contains('wrap')) {
+      view.style.setProperty('--view-width', view.clientWidth + 'px');
+    }
+    const bar = byId('split-scroll');
+    if (!bar) { return; }
+    if (!measured) {
+      for (const fragment of view.querySelectorAll('.fragment')) { measured = Math.max(measured, fragment.offsetWidth); }
+    }
+    const code = view.querySelector('.code-line code');
+    const extra = Math.max(0, measured - (code?.clientWidth || 0) + 3);
+    bar.hidden = extra <= 0;
+    bar.firstElementChild.style.width = (view.clientWidth + extra) + 'px';
+    view.style.setProperty('--code-x', -bar.scrollLeft + 'px');
+  }
+
+  function connectDiff() {
+    diffSize.disconnect();
+    measured = 0;
+    const view = byId('diff-scroll');
+    if (!view) { return; }
+    diffSize.observe(view);
+    const bar = byId('split-scroll');
+    if (bar) {
+      bar.addEventListener('scroll', () => view.style.setProperty('--code-x', -bar.scrollLeft + 'px'));
+      view.addEventListener('wheel', event => {
+        if (!bar.hidden && (event.shiftKey || Math.abs(event.deltaX) > Math.abs(event.deltaY))) {
+          event.preventDefault();
+          bar.scrollLeft += event.deltaX || event.deltaY;
+        }
+      }, { passive: false });
+    }
+    adjustDiff();
+  }
+
   /** 局部刷新后保留输入焦点、光标和不同面板各自的滚动位置。 */
   function put(id, html) {
     const region = byId(id);
@@ -60,6 +116,7 @@
     const selection = preserve && 'selectionStart' in focus ? [focus.selectionStart, focus.selectionEnd] : null;
     const positions = Array.from(region.querySelectorAll('[data-keep]'), node => [node.id, node.scrollLeft, node.scrollTop]);
     region.innerHTML = html;
+    if (id === 'review') { connectDiff(); }
     if (preserve) {
       const replacement = byId(focus.id);
       replacement?.focus({ preventScroll: true });
@@ -90,7 +147,11 @@
       case 'error': note(text, true); break;
       case 'focus': byId(text)?.focus(); break;
       case 'reset': byId(text)?.scrollTo(0, 0); break;
-      case 'font': body.style.setProperty('--code-size', Math.min(20, Math.max(11, Number(text) || 13)) + 'px'); break;
+      case 'font':
+        body.style.setProperty('--code-size', Math.min(20, Math.max(11, Number(text) || 13)) + 'px');
+        measured = 0;
+        adjustDiff();
+        break;
       case 'dialog':
         if (!text) {
           if (dialog.open) { dialog.close(); }
@@ -156,6 +217,8 @@
     else if (dialog.open) { return; }
     else if (event.ctrlKey && key === 'o') { command = 'open'; }
     else if (body.dataset.page === 'welcome') { return; }
+    else if (!editing && event.ctrlKey && event.shiftKey && key === 'c') { command = 'copy-full'; }
+    else if (!editing && event.ctrlKey && event.shiftKey && key === 'e') { command = 'reveal'; }
     else if (event.ctrlKey && key === 'p') {
       event.preventDefault();
       byId('filter')?.focus();
@@ -174,12 +237,13 @@
 
   /** 树宽度独立于代码区，允许手动调宽以识别长 Java 包名。 */
   const grip = byId('grip');
-  function resize(pixels) {
-    const width = Math.max(220, Math.min(680, pixels));
-    body.style.setProperty('--sidebar', width + 'px');
-    save('width', String(width));
+  function resize(pixels, history = body.dataset.page === 'history') {
+    const width = Math.max(history ? 190 : 220, Math.min(680, pixels));
+    body.style.setProperty(history ? '--history-width' : '--sidebar', width + 'px');
+    save(history ? 'history-width' : 'width', String(width));
   }
-  if (Number(load('width'))) { resize(Number(load('width'))); }
+  if (Number(load('width'))) { resize(Number(load('width')), false); }
+  if (Number(load('history-width'))) { resize(Number(load('history-width')), true); }
   grip.addEventListener('pointerdown', event => {
     if (event.button !== 0) { return; }
     grip.setPointerCapture(event.pointerId);
@@ -191,14 +255,15 @@
     }
   });
   grip.addEventListener('lostpointercapture', () => { body.classList.remove('resizing'); });
-  grip.addEventListener('dblclick', () => { resize(332); });
+  grip.addEventListener('dblclick', () => { resize(body.dataset.page === 'history' ? 280 : 332); });
 
-  function date(input) {
-    const d = new Date(input);
-    if (Number.isNaN(d.valueOf())) { return input; }
+  // 显示层统一以毫秒时间戳格式化日期。
+  function parseTime(milliseconds) {
+    const d = new Date(Number(milliseconds));
+    if (Number.isNaN(d.valueOf())) { return ''; }
     const pair = n => String(n).padStart(2, '0');
     return d.getFullYear() + '-' + pair(d.getMonth() + 1) + '-' + pair(d.getDate()) + ' ' + pair(d.getHours()) + ':' + pair(d.getMinutes());
   }
 
-  window.zhilan = { bind: fn => { handler = fn; }, native, put, effect, load, save, date };
+  window.zhilan = { bind: fn => { handler = fn; }, native, put, effect, load, save, parseTime };
 })();

@@ -216,12 +216,41 @@ namespace ZhiLan
             VerifyCheck(File.ReadAllText(sample)==original, "discard file restored content");
         }
 
+        private async Task LayoutChecks()
+        {
+            const string longFile = "long-lines.txt";
+            Create(longFile, "begin " + new string('x',1300) + " END\n");
+            for (int i = 0; i < 1200; i++)
+            { Create(String.Format("bulk/module-{0:D2}/index-{1:D4}.vue",i/40,i), "export const x = " + i + "\n"); }
+            var clock = Stopwatch.StartNew();
+            await Press("refresh");
+            await WaitFor("document.querySelectorAll('.file').length===1201 && document.querySelector('#diff-scroll')","large tree with 1201 files");
+            LogCheck("bulk-open-ms " + clock.ElapsedMilliseconds);
+            await Input("filter","module-16 0660");
+            await WaitFor("document.querySelectorAll('.file').length===1 && document.querySelector('.file.active')?.innerText.includes('0660')","narrow large tree to one result");
+            await Input("filter",longFile);
+            await WaitFor("document.querySelector('#split-scroll') && !document.querySelector('#split-scroll').hidden","long line has a shared horizontal scroll");
+            await Eval("document.querySelector('#split-scroll').scrollLeft=500");
+            await WaitFor("document.querySelector('#diff-scroll').style.getPropertyValue('--code-x')==='-500px'","horizontal offset synchronized");
+            VerifyCheck(await Eval("document.querySelector('#diff-scroll').scrollWidth<=document.querySelector('#diff-scroll').clientWidth+2") == "true","left and right column boundaries remain visible");
+            await Press("wrap");
+            await WaitFor("!document.querySelector('#split-scroll') && document.querySelector('.diff-scroll.wrap')","long lines wrap");
+            ClientSize = new Size(1380,850);
+            await Task.Delay(140);
+            await Screenshot("compact");
+            VerifyCheck(await Eval("document.querySelector('header').scrollWidth<=document.body.clientWidth") == "true","header fits compact window");
+            await Press("tab","history");
+            await WaitFor("document.querySelector('.log-item.active') && document.querySelector('#diff-scroll')","history fits compact window");
+            await Screenshot("compact-history");
+        }
+
         private async void RunChecks()
         {
             bool failed = false;
             try
             {
                 await WaitFor("document.querySelector('#welcome-path') && document.querySelector('.intro')","welcome");
+                await Eval("(()=>{window.qaFailures=[];window.addEventListener('error', e => window.qaFailures.push(e.message));return true;})()");
                 await Screenshot("welcome");
                 await Press("open");
                 await Input("path", Path.Combine(fixture.Root,"apps"));
@@ -249,6 +278,9 @@ namespace ZhiLan
                 await Screenshot("open");
                 await Press("dismiss");
                 await WriteChecks();
+                await LayoutChecks();
+                string failures = await Eval("window.qaFailures.join('|')");
+                VerifyCheck(String.IsNullOrEmpty(failures), "no runtime errors across resizing and actions: " + failures);
                 LogCheck("PASS " + checks);
             }
             catch (Exception ex)

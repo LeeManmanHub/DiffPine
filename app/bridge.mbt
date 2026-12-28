@@ -35,7 +35,7 @@ extern "js" fn save(key : String, value : String) -> Unit =
 
 ///|
 extern "js" fn local_date(input : String) -> String =
-  #| input => window.zhilan.date(input)
+  #| input => window.zhilan.parseTime(input)
 
 ///|
 fn toast(text : String) -> Unit {

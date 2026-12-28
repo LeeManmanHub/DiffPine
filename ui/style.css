@@ -132,7 +132,7 @@ main { display: flex; flex: 1; min-height: 0; position: relative; overflow: hidd
 #history { width: clamp(215px, 22vw, 322px); flex: none; border-right: 1px solid var(--line); }
 body:not([data-page=history]) #history, [data-page=history] #composer, body:not([data-page=welcome]) #welcome,
 [data-page=welcome] main > :not(#welcome), [data-page=welcome] footer { display: none; }
-[data-page=history] #sidebar { width: clamp(190px, var(--sidebar), 23vw); }
+[data-page=history] #sidebar { width: clamp(190px, var(--history-width, clamp(223px, 22vw, 310px)), min(38vw, 100vw - max(215px, 22vw) - 408px)); }
 
 /* 文件树。通过缩进和文件夹图标保留路径层次，状态固定在行尾。 */
 .section-title { height: 48px; padding: 0 11px 0 17px; display: flex; align-items: center; gap: 8px; flex: none; }
@@ -147,7 +147,7 @@ body:not([data-page=history]) #history, [data-page=history] #composer, body:not(
 .finder input, .finder select { height: 31px; font-size: 12px; background: var(--bg); border-color: var(--line); }
 .finder input { width: 100%; padding: 0 7px 0 29px; user-select: text; }
 .finder select { padding: 0 5px; cursor: pointer; color: var(--body); max-width: 90px; }
-.tree-scroll { flex: 1; padding: 2px 6px 14px; overflow-x: hidden; }
+.tree-scroll { container-type: inline-size; flex: 1; padding: 2px 6px 14px; overflow-x: hidden; }
 .row { position: relative; color: var(--body); display: flex; align-items: center; height: 31px; border-radius: 5px; padding: 0 10px 0 calc(5px + min(16px * var(--level), 45%)); gap: 0; }
 .row:hover { background: var(--hover); }
 .row.active { background: var(--accent-bg); color: var(--text); }
@@ -207,7 +207,7 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 5px
   .repo, .branch { gap: 4px; padding: 0 4px; }
   header .tools { gap: 1px; }
   #sidebar { width: min(var(--sidebar), 33vw); }
-  [data-page=history] #sidebar { width: min(var(--sidebar), 22vw); }
+  [data-page=history] .finder input { font-size: 11.5px; }
   .row { padding-right: 5px; }
   .finder { margin-inline: 8px; }
 }
@@ -224,4 +224,10 @@ progress::-webkit-progress-value { background: var(--accent); border-radius: 5px
   #composer { padding: 8px 12px; }
   #message { height: 55px; }
   .section-title { height: 40px; }
+}
+@container (max-width: 267px) {
+  .row { padding-left: calc(4px + min(10px * var(--level), 31%)); padding-right: 6px; }
+  .space { width: 16px; }
+  .file-name { padding-left: 6px; gap: 5px; font-size: 12px; }
+  .directory .file-name .truncate { direction: rtl; unicode-bidi: plaintext; }
 }

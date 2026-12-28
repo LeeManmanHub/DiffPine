@@ -111,7 +111,10 @@ namespace ZhiLan
             switch (req.action)
             {
                 case "ready": return new { initial, git = Git.Exe ?? "" };
-                case "pick": return new { path = Picker.Select(this) };
+                case "pick":
+                    // 先退出 WebView2 的消息栈，再进入 Windows 模态循环。
+                    await Task.Yield();
+                    return new { path = Picker.Select(this) };
                 case "copy":
                     if (!String.IsNullOrEmpty(req.path)) { Clipboard.SetText(req.path); }
                     return new { };
@@ -123,6 +126,12 @@ namespace ZhiLan
                     return snap;
             }
             if (repo == null || req.repo != repo.Root) { throw new InvalidOperationException("请重新打开仓库。"); }
+            if (req.action == "reveal")
+            {
+                var args = await Task.Run(() => repo.RevealArguments(req));
+                Process.Start(new ProcessStartInfo(Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.Windows), "explorer.exe"), args) { UseShellExecute = false });
+                return new { };
+            }
             if (req.action == "folder")
             {
                 string path = repo.Root;

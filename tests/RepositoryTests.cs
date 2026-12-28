@@ -215,12 +215,101 @@ namespace ZhiLan
             Check(File.Exists(Full("data.bin")), "stale index is rejected");
         }
 
+        // Windows 常见的 CRLF、无末尾换行、超大文件、不可见索引更新和工作树。
+        private static void WindowsCases()
+        {
+            root = Path.Combine(Git.Data, "Windows CRLF");
+            Directory.CreateDirectory(root);
+            cli = new Git(root);
+            cli.Write(new[] { "init", "-b", "main" });
+            cli.Write(new[] { "config", "user.name", "枝览 QA" });
+            cli.Write(new[] { "config", "user.email", "checks@example.invalid" });
+            cli.Write(new[] { "config", "core.autocrlf", "true" });
+            repo = new Repository(root);
+            const string eof = "子目录/测试 'a' - [1] 🚀.txt";
+            const string keep = "index.vue";
+            string baseline = String.Join("\r\n", Enumerable.Range(1,40).Select(i => "line" + i));
+            string after = baseline.Replace("line3\r\n", "third\r\n").Replace("line40", "forty");
+            Put(eof, baseline);
+            Put(keep, "first\r\n");
+            cli.Write(new[] { "add", "-A" });
+            cli.Write(new[] { "commit", "-m", "初始换行" });
+            Put(eof, after);
+            snap = repo.Refresh();
+            var stage = Req("hunk", eof);
+            var p = View(stage);
+            Check(p.canHunk && p.text.Contains("No newline at end of file"), "CRLF + no final newline");
+            stage.hunk = 1;
+            Run(stage);
+            Check(cli.Read("show", ":" + eof).EndsWith("forty") && cli.Read("show", ":" + eof).Contains("line3\n"), "stage second CRLF hunk");
+            var drop = Req("dropHunk", eof);
+            View(drop);
+            Run(drop);
+            Check(Read(eof) == baseline.Replace("line40","forty"), "discard retains CRLF");
+            var recovery = Req("recover");
+            recovery.ticket = Record(eof);
+            Run(recovery);
+            Check(Read(eof) == after, "CRLF recovered byte-identically");
+
+            Put(keep, "用户改动\r\n");
+            snap = repo.Refresh();
+            Run(Req("stage",keep));
+            Put(keep, "新改动\r\n");
+            var before = repo.Refresh();
+            var req = Req("commit");
+            req.token = before.token;
+            req.message = "过期的确认";
+            req.paths = new[] { keep, eof };
+            Put(keep, "别的内容\r\n");
+            cli.Write(new[] { "add", "--", keep });
+            Put(keep, "新改动\r\n");
+            Reject(() => Run(req), "项目已经改变");
+            snap = repo.Refresh();
+            Check(cli.Read("show", ":" + keep).Contains("别的内容") && Read(keep).Contains("新改动"), "staged content changed with same XY codes");
+            Put("big.txt",new string('x', 2*1024*1024+8));
+            snap = repo.Refresh();
+            var large = View(Req("diff","big.txt"));
+            Check(large.notice.Contains("2 MB") && !large.canRestore && !large.canHunk, "large untracked file limit");
+            Run(Req("unstage", keep));
+            var restoreIndex = Req("recover");
+            restoreIndex.ticket = Record(keep);
+            Run(restoreIndex);
+            Check(cli.Read("show", ":" + keep) == "别的内容\n" && Read(keep) == "新改动\r\n", "recover unique staged version without changing disk");
+            Run(Req("unstage", keep));
+            var previousTicket = Record(keep);
+            Run(Req("stage",keep));
+            restoreIndex = Req("recover");
+            restoreIndex.ticket = previousTicket;
+            Reject(() => Run(restoreIndex), "暂存内容或分支提交已变化");
+            Run(Req("unstage",keep));
+            cli.Write(new[] { "rm", "--cached", "--", keep });
+            snap = repo.Refresh();
+            Check(snap.Files[keep].X=="D" && snap.Files[keep].Y=="?" && View(Req("diff",keep)).text.Contains("+新改动"), "untracked path reappears after rm --cached");
+            Run(Req("unstage", keep));
+            Check(Read(keep)=="新改动\r\n", "unstage removal keeps disk file");
+            var child = Path.Combine(Git.Data, "linked branch");
+            cli.Write(new[] { "worktree", "add", "-b", "worktree-test", child });
+            repo = new Repository(child);
+            snap = repo.Refresh();
+            Check(snap.branch == "worktree-test" && snap.Files.Count==0, "linked worktree separate HEAD");
+            File.WriteAllText(Path.Combine(child, keep), "worktree\r\n",Git.Utf8);
+            snap = repo.Refresh();
+            Run(Req("stage",keep));
+            Commit("只在工作树提交",keep);
+            Check(snap.head != cli.Read("rev-parse","HEAD").Trim() && Read(keep)=="新改动\r\n","linked worktree independent commit");
+            Check(Raw(Req("log",keep)).Contains("只在工作树提交"), "history path with literal pathspec");
+            var author = Req("log");
+            author.query = "@枝览";
+            Check(Raw(author).Contains("只在工作树提交"), "history author filter");
+        }
+
         public static int Main()
         {
             Console.OutputEncoding = Git.Utf8;
             try
             {
                 Cases();
+                WindowsCases();
                 Console.WriteLine("PASS: " + count);
                 var target = Path.GetFullPath(Git.Data);
                 if (Path.GetDirectoryName(target).TrimEnd('\\').Equals(Path.GetTempPath().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

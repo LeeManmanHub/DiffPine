@@ -179,7 +179,7 @@ namespace ZhiLan
         {
             if (current.head == "") { return new { raw = "" }; }
             var args = new List<string> { "log", "-z", "--max-count=80", "--skip=" + Math.Max(0, req.skip),
-                "--format=%H%x00%P%x00%an%x00%aI%x00%s", "--no-show-signature", "--no-notes" };
+                "--format=%H%x00%P%x00%an%x00%at000%x00%s", "--no-show-signature", "--no-notes" };
             var query = (req.query ?? "").Trim();
             string at = current.head;
             if (Regex.IsMatch(query, @"\A[0-9a-fA-F]{7,64}\z"))
@@ -230,6 +230,17 @@ namespace ZhiLan
             if (history.Count >= 12) { history.Clear(); }
             history[oid] = map;
             return new { raw, body = git.Read("show", "--no-patch", "--no-notes", "--format=%b", oid).Trim() };
+        }
+
+        // 定位选中的文件，不执行目标。已删除文件定位到最近仍存在的上级目录。
+        internal string RevealArguments(Request req)
+        {
+            Verify(req, false);
+            string full = Local(Find(req).Path, false);
+            if (File.Exists(full)) { return "/select," + Git.Arg(full); }
+            while (!Directory.Exists(full) && !String.Equals(full, Root, StringComparison.OrdinalIgnoreCase))
+            { full = Path.GetDirectoryName(full); }
+            return Git.Arg(full);
         }
 
         private Entry Find(Request req)

@@ -71,6 +71,10 @@ try {
     Copy-Item -LiteralPath "$view/runtimes/win-x64/native/WebView2Loader.dll" -Destination $target -Force
     Copy-Item -LiteralPath "$view/LICENSE.txt" -Destination "$target/WebView2-LICENSE.txt" -Force
     Copy-Item -LiteralPath "$view/NOTICE.txt" -Destination "$target/WebView2-NOTICE.txt" -Force
+    $moonHome = if ($env:MOON_HOME) { $env:MOON_HOME } else { Join-Path $HOME '.moon' }
+    if (Test-Path -LiteralPath "$moonHome/lib/core/LICENSE") {
+        Copy-Item -LiteralPath "$moonHome/lib/core/LICENSE" -Destination "$target/MoonBit-Core-LICENSE.txt" -Force
+    }
     Copy-Item -LiteralPath "$root/_build/js/release/build/app/app.js" -Destination "$target/ui/app.js" -Force
     foreach ($file in @('index.html','bridge.js','style.css','dialogs.css','diff.css')) {
         Copy-Item -LiteralPath "$root/ui/$file" -Destination "$target/ui/$file" -Force

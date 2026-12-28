@@ -32,7 +32,8 @@ namespace ZhiLan
                 new List<string> { "restore", "--staged", "--source=HEAD" };
             args.Add("--pathspec-from-file=-");
             args.Add("--pathspec-file-nul");
-            git.Write(args, Git.Strict.GetBytes(String.Join("\0", paths) + "\0"));
+            var targets = req.paths.Distinct(StringComparer.Ordinal).Select(p => current.Files[p]);
+            ChangeIndex(req, targets, () => git.Write(args, Git.Strict.GetBytes(String.Join("\0", paths) + "\0")));
         }
 
         private string Commit(Request req)

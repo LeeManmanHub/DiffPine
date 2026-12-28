@@ -17,6 +17,10 @@ namespace ZhiLan
         public string before { get; set; }
         public string after { get; set; }
         public bool restored { get; set; }
+        public bool index { get; set; }
+        public string tree { get; set; }
+        public string head { get; set; }
+        public string other { get; set; }
     }
 
     internal sealed partial class Repository
@@ -71,7 +75,7 @@ namespace ZhiLan
             var now = DateTime.Now;
             var entry = new Recovery {
                 ticket = now.ToString("yyyyMMddHHmmssfff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 12),
-                path = req.path, date = now.ToString("yyyy-MM-dd HH:mm:ss"), label = label,
+                path = req.path, date = new DateTimeOffset(now).ToUnixTimeMilliseconds().ToString(), label = label,
                 before = Fingerprint(file), after = "", restored = false
             };
             var dir = BackupDir(entry.ticket);
@@ -89,11 +93,79 @@ namespace ZhiLan
             SaveRecord(entry);
         }
 
+        // 一份部分暂存的文件可能同时有 HEAD、暂存、工作区三个不同版本。
+        // 在覆盖暂存区之前，保留原索引树和独立的原始内容，防止中间版本丢失。
+        private void ChangeIndex(Request req, IEnumerable<Entry> selected, Action change)
+        {
+            var mixed = selected.Where(f => f.Staged && f.Pending && f.X != "D").ToArray();
+            if (mixed.Length == 0) { change(); return; }
+            string tree = git.Exec(new[] { "write-tree" }, write: true).Require().Text.Trim();
+            var backups = new List<Recovery>();
+            foreach (var file in mixed)
+            {
+                Local(file.Path, true);
+                string mode = git.Read("ls-tree", "-z", tree, "--", file.Path);
+                if (!mode.StartsWith("100644 blob ", StringComparison.Ordinal) && !mode.StartsWith("100755 blob ", StringComparison.Ordinal))
+                { throw new InvalidOperationException("无法安全备份此暂存对象，已停止操作。"); }
+                var blob = git.Exec(new[] { "cat-file", "blob", tree + ":" + file.Path }, limit: BackupLimit).Require();
+                if (blob.Truncated) { throw new InvalidOperationException("部分暂存的文件超过 128 MB，未覆盖暂存版本。"); }
+                var now = DateTime.Now;
+                var item = new Recovery {
+                    ticket = now.ToString("yyyyMMddHHmmssfff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 12),
+                    path = file.Path, date = new DateTimeOffset(now).ToUnixTimeMilliseconds().ToString(), label = "暂存区版本",
+                    before = Git.Digest(blob.Bytes), after = "", index = true, head = current.head, tree = tree,
+                    other = file.X == "R" ? file.Old : ""
+                };
+                string dir = BackupDir(item.ticket);
+                Directory.CreateDirectory(dir);
+                string backup = Path.Combine(dir, "original.bin");
+                File.WriteAllBytes(backup, blob.Bytes);
+                if (Fingerprint(backup) != item.before) { throw new InvalidOperationException("暂存内容备份失败。"); }
+                SaveRecord(item);
+                backups.Add(item);
+            }
+            Verify(req, true);
+            change();
+            foreach (var item in backups)
+            {
+                item.after = IndexFingerprint(item);
+                SaveRecord(item);
+            }
+        }
+
+        private string[] IndexPaths(Recovery item)
+        {
+            Local(item.path, true);
+            if (String.IsNullOrEmpty(item.other)) { return new[] { item.path }; }
+            Local(item.other, true);
+            return new[] { item.path, item.other };
+        }
+
+        private string IndexFingerprint(Recovery item)
+        {
+            return Git.Digest(git.Read(new[] { "ls-files", "--stage", "-z", "--" }.Concat(IndexPaths(item)).ToArray()));
+        }
+
+        private void RecoverIndex(Recovery item)
+        {
+            if (current.head != item.head || IndexFingerprint(item) != item.after)
+            { throw new InvalidOperationException("暂存内容或分支提交已变化，请从备份目录手动取回 original.bin。"); }
+            var paths = IndexPaths(item);
+            var source = Oid(item.tree);
+            var blob = git.Exec(new[] { "cat-file", "blob", source + ":" + item.path }, limit: BackupLimit);
+            if (blob.Code != 0 || blob.Truncated || Git.Digest(blob.Bytes) != item.before)
+            { throw new InvalidOperationException("Git 备份对象已失效，请从备份目录取回 original.bin。"); }
+            git.Write(new[] { "restore", "--staged", "--source=" + source, "--" }.Concat(paths));
+            item.restored = true;
+            SaveRecord(item);
+        }
+
         private void Recover(string ticket)
         {
             var entry = LoadRecord(ticket);
             string path = Local(entry.path, true);
             if (entry.restored || String.IsNullOrEmpty(entry.after)) { throw new InvalidOperationException("这条记录无法自动恢复，请打开备份目录查看。"); }
+            if (entry.index) { RecoverIndex(entry); return; }
             if (Fingerprint(path) != entry.after)
             { throw new InvalidOperationException("回滚后文件又发生了变化，已保留你的新修改。可打开备份目录手动比对 original.bin。"); }
             if (entry.before == "missing")

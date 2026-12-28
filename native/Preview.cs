@@ -113,7 +113,7 @@ namespace ZhiLan
             {
                 WithBackup(req, "丢弃区块", () => git.Write(args.Concat(new[] { "-" }), bytes));
             }
-            else { git.Write(args.Concat(new[] { "-" }), bytes); }
+            else { ChangeIndex(req, new[] { Find(req) }, () => git.Write(args.Concat(new[] { "-" }), bytes)); }
         }
     }
 }
