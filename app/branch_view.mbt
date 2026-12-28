@@ -24,7 +24,23 @@ fn branch_entry(item : BranchInfo, is_local : Bool) -> String {
   let key = if is_local { "branch-local" } else { "branch-remote" }
   let off = item.here || item.occupied || read_only()
   let glyph = if is_local { "branch" } else { "cloud" }
-  "<button class='branch-entry\{active(item.here)}' \{action(key,item.name)} title='\{h(label)} · \{h(item.subject)}'\{disabled(off)}>\{icon(glyph)}<span class='truncate'><b>\{h(label)}</b><small><code>\{short_id(item.oid)}</code>　\{h(item.subject)}</small></span>\{track}\{state}</button>"
+  let row = "<button class='branch-entry\{active(item.here)}' \{action(key,item.name)} title='\{h(label)} · \{h(item.subject)}'\{disabled(off)}>\{icon(glyph)}<span class='truncate'><b>\{h(label)}</b><small><code>\{short_id(item.oid)}</code>　\{h(item.subject)}</small></span>\{track}\{state}</button>"
+  if !is_local ||
+    item.here ||
+    read_only() ||
+    app.repo.head == "" ||
+    app.repo.branch == "分离 HEAD" {
+    return row
+  }
+  let join = button(
+    "local-preview",
+    "merge",
+    "合入",
+    "预览将 " + label + " 合入当前分支",
+    data=item.name,
+    cls="outlined",
+  )
+  "<div class='branch-choice'>\{row}\{join}</div>"
 }
 
 ///|

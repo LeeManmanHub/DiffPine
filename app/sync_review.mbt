@@ -90,7 +90,13 @@ fn review_in_plan(id : String) -> Unit {
   refs.serial += 1
   let serial = refs.serial
   refs.revision = id
-  let caption = if plan.direction == "push" { "推送" } else { "拉取" }
+  let caption = if plan.direction == "push" {
+    "推送"
+  } else if plan.direction == "local" {
+    "合并"
+  } else {
+    "拉取"
+  }
   let label = "返回" + caption + "预览"
   let note = if item.parents.contains(" ") {
     "只读 · 相对第一父提交"

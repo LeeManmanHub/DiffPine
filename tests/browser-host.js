@@ -12,7 +12,8 @@
     addEventListener: channel.addEventListener.bind(channel),
     postMessage(raw) {
       const req = JSON.parse(raw);
-      const file = req.action === 'diff' || req.action === 'log' ? req.path || '' : '';
+      if (req.id === 0 && req.action === 'editorState') { return; }
+      const file = ['diff','log','conflict'].includes(req.action) ? req.path || '' : '';
       const kind = req.action === 'diff' ? req.kind : '';
       const revision = req.action === 'changed' || kind === 'history' ? req.oid : '';
       const key = req.action === 'syncPreview'

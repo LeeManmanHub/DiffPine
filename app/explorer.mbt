@@ -44,8 +44,13 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
     "<div class='row file\{active(path == app.focus)}' style='--level:\{level}' title='\{h(desc)} · \{status_name(code)}'>",
   )
   out.write_string("<span class='space'></span>\{checkbox(state,path,false)}")
+  let entry = if file.conflict() && !is_past() {
+    " data-unmerged='1'"
+  } else {
+    ""
+  }
   out.write_string(
-    "<button class='file-name' \{action("select",path)}>\{file_icon(path)}<span class='truncate'>\{h(label)}</span>",
+    "<button class='file-name'\{entry} \{action("select",path)}>\{file_icon(path)}<span class='truncate'>\{h(label)}</span>",
   )
   if file.partial() && !is_past() {
     out.write_string("<span class='partial'>部分</span>")

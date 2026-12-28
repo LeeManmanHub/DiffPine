@@ -19,7 +19,7 @@ namespace ZhiLan
         private readonly string initial;
         private readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
         private Repository repo;
-        private bool modifying;
+        private bool modifying, mergeEdited, closeRequested;
 
         [STAThread]
         public static void Main(string[] args)
@@ -53,6 +53,13 @@ namespace ZhiLan
                 {
                     e.Cancel = true;
                     MessageBox.Show(this, "正在执行 Git 操作，请等它完成后再关闭。", "枝览 Git");
+                }
+                else if (mergeEdited && e.CloseReason == CloseReason.UserClosing)
+                {
+                    // 原生关窗也必须等到用户确认放弃，或本机草稿真正落盘。
+                    e.Cancel = true;
+                    closeRequested = true;
+                    Post(Serializer().Serialize(new { id = 0, command = "exit" }));
                 }
             };
 #if GUI_TEST
@@ -141,7 +148,7 @@ namespace ZhiLan
             }
             switch (req.action)
             {
-                case "refresh": case "diff": case "changed": case "log": case "records": case "branches": break;
+                case "refresh": case "diff": case "changed": case "log": case "records": case "branches": case "conflict": break;
                 default: modifying = true; break;
             }
             return await Task.Run(() => repo.Dispatch(req));
@@ -154,7 +161,16 @@ namespace ZhiLan
             Request req;
             try { req = Serializer().Deserialize<Request>(e.TryGetWebMessageAsString()); }
             catch (Exception) { return; }
-            if (req == null || req.id <= 0) { return; }
+            if (req == null) { return; }
+            if (req.id == 0 && req.action == "editorState")
+            {
+                mergeEdited = req.kind == "dirty";
+                if (closeRequested && req.kind == "exit" && !modifying)
+                { BeginInvoke(new Action(Close)); }
+                closeRequested = false;
+                return;
+            }
+            if (req.id <= 0) { return; }
             await gate.WaitAsync();
             try
             {

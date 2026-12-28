@@ -6,7 +6,7 @@ using System.Collections.Generic;
 
 namespace ZhiLan
 {
-    internal static class SyncTests
+    internal static partial class SyncTests
     {
         private static Git alice, bob, server;
         private static Repository repo;
@@ -190,8 +190,9 @@ namespace ZhiLan
             Check(collision.mode == "blocked" && collision.ticket == "" && Disk("src/首页.txt") == "未提交本地", "保护未提交的同一路径");
             string conflict = Commit(alice, "src/首页.txt", "冲突本地");
             var blocked = Plan("pull");
-            Check(blocked.mode == "blocked" && blocked.notice.Contains("冲突") && Id(alice) == conflict && repo.Refresh().state == "", "冲突预演不留合并状态");
-            Reject(() => Apply(blocked), "预览已失效");
+            Check(blocked.mode == "resolve" && blocked.ticket != "" && blocked.notice.Contains("冲突") && Id(alice) == conflict && repo.Refresh().state == "", "冲突预演不留合并状态");
+            var stale = new Request { repo = repo.Root, token = blocked.snapshot.token, action = "syncApply", ticket = "not-approved" };
+            Reject(() => Result(stale), "预览已失效");
             Check(Disk("src/首页.txt") == "冲突本地", "冲突时不写工作区");
         }
 
@@ -317,7 +318,7 @@ namespace ZhiLan
                 Id(server,"refs/heads/only-target") == initial, "推送不会带上其他分支和自动跟随的标签");
         }
 
-        public static int Main()
+        public static int Main(string[] args)
         {
             Console.OutputEncoding = Git.Utf8;
             root = Git.Data;
@@ -326,10 +327,14 @@ namespace ZhiLan
             Environment.SetEnvironmentVariable("GIT_CONFIG_NOSYSTEM","1");
             try
             {
-                RemoteCases();
-                BranchCases();
-                GuardCases();
-                EdgeCases();
+                if (!args.Contains("--conflict-only"))
+                {
+                    RemoteCases();
+                    BranchCases();
+                    GuardCases();
+                    EdgeCases();
+                }
+                ConflictCases();
                 var path = Path.GetFullPath(root);
                 if (Path.GetDirectoryName(path).TrimEnd('\\').Equals(Path.GetTempPath().TrimEnd('\\'),StringComparison.OrdinalIgnoreCase) &&
                     Path.GetFileName(path).StartsWith("ZhiLan-Checks-",StringComparison.Ordinal))

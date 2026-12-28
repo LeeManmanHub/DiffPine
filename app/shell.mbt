@@ -46,8 +46,20 @@ fn render_header() -> Unit {
   out.write_string("<div class='tools end'>")
   if app.repo.root != "" {
     out.write_string("<div class='sync-tools'>")
-    out.write_string(sync_tool("pull", "拉取", "behind"))
-    out.write_string(sync_tool("push", "推送", "ahead"))
+    if merging() {
+      out.write_string(
+        button(
+          "conflicts",
+          "merge",
+          merge_status(),
+          "查看冲突文件和完成进度",
+          cls="active",
+        ),
+      )
+    } else {
+      out.write_string(sync_tool("pull", "拉取", "behind"))
+      out.write_string(sync_tool("push", "推送", "ahead"))
+    }
     out.write_string("</div>")
   }
   out.write_string(button("open", "open", "", "打开仓库  Ctrl+O"))
@@ -127,6 +139,10 @@ fn render_composer() -> Unit {
     put("composer", "")
     return
   }
+  if merging() {
+    put("composer", merge_composer())
+    return
+  }
   let count = staged_files().length()
   let title = if count == 0 { "提交" } else { "提交 \{count} 个文件" }
   let hint = if app.repo.head == "" { "首次提交" } else { "本地提交" }
@@ -148,10 +164,12 @@ fn render_composer() -> Unit {
 fn render_footer() -> Unit {
   let total = scope_files().length()
   let seen = app.seen.length()
-  let note = if app.repo.state != "" {
+  let note = if merging() {
+    merge_status()
+  } else if app.repo.state != "" {
     app.repo.state + " · 仅查看"
   } else if read_only() {
-    "存在冲突 · 仅查看"
+    "请先处理冲突"
   } else {
     "本地仓库"
   }

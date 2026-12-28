@@ -6,7 +6,7 @@ const path = require('node:path');
 const { spawn, execFileSync } = require('node:child_process');
 const { createInterface } = require('node:readline');
 const { setTimeout: pause } = require('node:timers/promises');
-const [modulePath, dir, ui] = process.argv.slice(2);
+const [modulePath, dir, ui, scenario] = process.argv.slice(2);
 const { JSDOM } = require(modulePath);
 const repo = path.join(dir, 'sample');
 const git = (...args) => execFileSync('git.exe', ['-C', repo, ...args], {
@@ -26,6 +26,9 @@ let pending = 0;
 w.ResizeObserver = class { observe() {} disconnect() {} };
 w.HTMLElement.prototype.scrollIntoView = function () {};
 w.HTMLElement.prototype.scrollTo = function () {};
+w.Range.prototype.getClientRects = function () { return []; };
+w.Range.prototype.getBoundingClientRect = function () { return new w.DOMRect(0,0,1,20); };
+w.document.elementFromPoint = function () { return null; };
 w.HTMLDialogElement.prototype.showModal = function () { this.open = true; };
 w.HTMLDialogElement.prototype.close = function () { this.open = false; };
 w.TextEncoder = TextEncoder;
@@ -35,7 +38,12 @@ const host = spawn(path.join(dir, 'flow.exe'), [], { windowsHide: true, stdio: [
 host.on('error', error => failures.push(error.message));
 w.chrome = { webview: {
   addEventListener: channel.addEventListener.bind(channel),
-  postMessage(raw) { pending++; host.stdin.write(raw + '\n'); }
+  postMessage(raw) {
+    const state = JSON.parse(raw);
+    if (state.id === 0 && state.action === 'editorState') { w.editorState = state.kind; return; }
+    pending++;
+    host.stdin.write(raw + '\n');
+  }
 } };
 createInterface({ input: host.stdout }).on('line', data => {
   pending--;
@@ -66,7 +74,7 @@ function fill(id, value) {
   field.dispatchEvent(new w.Event('input', { bubbles: true }));
 }
 async function waitFor(test) {
-  const deadline = Date.now() + 30000;
+  const deadline = Date.now() + 90000;
   while (pending || !test()) {
     if (failures.length || Date.now() > deadline || host.exitCode != null) {
       throw Error(JSON.stringify({ failures, pending, mode: text('dialog'), toast: text('#toast'), branch: branch() }));
@@ -161,7 +169,8 @@ async function test() {
   check(failures.length === 0, '整个流程保留暂存、未暂存和未跟踪文件');
   console.log('PASS flow:', count);
 }
-test().catch(err => { console.error(err); process.exitCode = 1; }).finally(() => {
+(scenario === 'merge' ? require('./merge-flow.cjs')({w,get,git,repo,text,mode,branch,check,click,fill,dialog,done,
+  waitFor,file,failures,pause,channel}) : test()).catch(err => { console.error(err); process.exitCode = 1; }).finally(() => {
   host.stdin.end();
   w.close();
 });

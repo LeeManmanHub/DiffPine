@@ -2,6 +2,8 @@
 /target/
 /.mooncakes/
 /.deps/
+/editor/node_modules/
+/editor/dist/
 /release/
 /.qa/
 /artifacts/

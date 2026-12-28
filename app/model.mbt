@@ -8,6 +8,9 @@ struct Snapshot {
   tracking : String
   head : String
   state : String
+  operation : String
+  mergeHead : String
+  mergeMessage : String
   raw : String
   token : String
   stamps : Map[String, String]
@@ -133,6 +136,9 @@ let app : Model = {
     tracking: "",
     head: "",
     state: "",
+    operation: "",
+    mergeHead: "",
+    mergeMessage: "",
     raw: "",
     token: "",
     stamps: {},

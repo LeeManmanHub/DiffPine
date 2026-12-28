@@ -107,8 +107,19 @@ fn plan_dialog(plan : SyncPlan) -> Unit {
   refs.revision = ""
   app.confirm = None
   let push = plan.direction == "push"
-  let remote = plan.remote + "/" + plan.target
-  let title = if push { "推送预览" } else { "拉取预览" }
+  let is_local = plan.direction == "local"
+  let remote = if is_local {
+    plan.target
+  } else {
+    plan.remote + "/" + plan.target
+  }
+  let title = if is_local {
+    "本地合并预览"
+  } else if push {
+    "推送预览"
+  } else {
+    "拉取预览"
+  }
   let out = StringBuilder()
   out.write_string(
     if push {
@@ -117,13 +128,19 @@ fn plan_dialog(plan : SyncPlan) -> Unit {
       ref_route(remote, plan.branch)
     },
   )
-  if selected_remote() is Some(address) {
+  if is_local {
+    out.write_string(
+      "<p class='subtle'>合入当前分支，来源分支保持不变。此操作不拉取、不推送。</p>",
+    )
+  } else if selected_remote() is Some(address) {
     let url = if push { address.push } else { address.fetch }
     out.write_string(
       "<div class='remote-address'>\{icon("cloud")}<span>\{h(url)}</span></div>",
     )
   }
-  let uncertain = plan.mode == "merge" || plan.mode == "blocked"
+  let uncertain = plan.mode == "merge" ||
+    plan.mode == "resolve" ||
+    plan.mode == "blocked"
   let style = if uncertain { "sync-warning" } else { "sync-hint" }
   let glyph = if uncertain {
     "alert"
@@ -149,6 +166,8 @@ fn plan_dialog(plan : SyncPlan) -> Unit {
       "分支历史"
     } else if push {
       "待推送提交"
+    } else if is_local {
+      "待合入提交"
     } else {
       "远端新增提交"
     }
@@ -174,14 +193,24 @@ fn plan_dialog(plan : SyncPlan) -> Unit {
     out.write_string("</div>")
   } else if plan.tip != "" {
     out.write_string(
-      "<p class='subtle'>远端提交　\{short_id(plan.tip)}</p>",
+      "<p class='subtle'>\{if is_local {"来源提交"} else {"远端提交"}}　\{short_id(plan.tip)}</p>",
     )
   }
-  let mut footer = button("sync-back", "", "修改目标", "", cls="outlined")
+  let mut footer = if is_local {
+    button("branch-back", "", "返回分支", "", cls="outlined")
+  } else {
+    button("sync-back", "", "修改目标", "", cls="outlined")
+  }
   if plan.ticket == "" {
     footer += button("dismiss", "", "完成", "", cls="primary")
   } else {
-    let label = action_label(plan.mode)
+    let label = if is_local && plan.mode == "pull" {
+      "确认快进合并"
+    } else if is_local && plan.mode == "merge" {
+      "合并并检查暂存区"
+    } else {
+      action_label(plan.mode)
+    }
     app.confirm = Some(() => {
       let wait = if plan.mode == "track" {
         "正在设置上游…"
@@ -196,6 +225,8 @@ fn plan_dialog(plan : SyncPlan) -> Unit {
       "confirm",
       if push {
         "push"
+      } else if is_local {
+        "merge"
       } else {
         "pull"
       },
@@ -205,6 +236,31 @@ fn plan_dialog(plan : SyncPlan) -> Unit {
     )
   }
   modal("plan", title, out.to_string(), footer~)
+}
+
+///|
+/// 选择明确的本地来源引用和提交号，复用拉取预演、目录审阅和三栏解决入口。
+fn inspect_local(name : String) -> Unit {
+  for branch in refs.list.locals {
+    if branch.name != name || branch.here || read_only() {
+      continue
+    }
+    repo_wait(
+      "本地合并预览",
+      "正在检查 " + name + " 与当前分支的改动…",
+    )
+    request(
+      "syncPreview",
+      { "kind": "local", "target": Json(name), "oid": Json(branch.oid) },
+      fn(data : SyncPlan) {
+        busy(false)
+        app.repo = data.snapshot
+        plan_dialog(data)
+      },
+      fail=repo_problem,
+    )
+    return
+  }
 }
 
 ///|

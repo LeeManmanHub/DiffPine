@@ -423,6 +423,11 @@ fn render_review() -> Unit {
   match active_file() {
     Some(file) => {
       file_toolbar(out, file)
+      if file.conflict() && !is_past() {
+        out.write_string(conflict_landing(file))
+        put("review", out.to_string())
+        return
+      }
       diff_controls(out, file)
       if app.loading {
         out.write_string("<div class='loading'>正在读取差异…</div>")

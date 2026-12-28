@@ -39,8 +39,8 @@ namespace ZhiLan
 
         private static void SampleLabel(Snapshot value)
         {
-            value.root = @"C:\Examples\分支同步试用";
-            value.name = "分支同步试用";
+            value.name = value.branch == "feature/order-review" ? "合并冲突试用" : "分支同步试用";
+            value.root = @"C:\Examples\" + value.name;
         }
 
         // 仅访问测试脚本在 .git 内新建的本地远端，绝不在此执行确认后的写操作。
@@ -64,10 +64,14 @@ namespace ZhiLan
             var target = Path.GetFullPath(args[1]);
             repo = new Repository(location);
             snap = repo.Refresh();
-            if (repo.Root != location || snap.branch != "feature/order-filter" || !snap.Files.ContainsKey("web/src/views/orders/index.vue") || snap.Files.Count > 20)
+            bool merging = snap.branch == "feature/order-review" && snap.Files.ContainsKey("app/src/orders/summary.ts") &&
+                snap.operation == "merge" && snap.Files.Values.Count(f => f.Conflict) == 2;
+            bool syncing = snap.branch == "feature/order-filter" && snap.Files.ContainsKey("web/src/views/orders/index.vue");
+            if (repo.Root != location || !(merging || syncing) || snap.Files.Count > 20)
             { throw new Exception("请使用脚本生成的独立样例目录。"); }
             foreach (var file in snap.Files.Values)
             {
+                if (file.Conflict) { Record("conflict", file.Path); }
                 if (file.Pending) { Record("diff", file.Path, "work"); }
                 if (file.Staged) { Record("diff", file.Path, "index"); }
                 Record("log", file.Path);
@@ -75,10 +79,21 @@ namespace ZhiLan
             var fields = Raw(Record("log")).Split(Git.Zero);
             for (int i = 0; i+4 < fields.Length; i += 5) { Revision(fields[i]); }
             var list = (BranchList)Record("branches");
-            Preview(list, "push", snap.branch);
-            Preview(list, "pull", snap.branch);
-            Preview(list, "pull", "main");
-            Preview(list, "push", "feature/new");
+            if (!merging)
+            {
+                // 本地分支预览只使用已知的样例引用，不需要确认票据或远端。
+                foreach (var source in list.locals.Where(b => !b.here))
+                {
+                    var item = (SyncPlan)repo.Dispatch(new Request { action = "syncPreview", repo = snap.root, token = snap.token,
+                        kind = "local", target = source.name, oid = source.oid });
+                    SampleLabel(item.snapshot);
+                    replies["syncPreview|local||" + source.name] = item;
+                }
+                Preview(list, "push", snap.branch);
+                Preview(list, "pull", snap.branch);
+                Preview(list, "pull", "main");
+                Preview(list, "push", "feature/new");
+            }
             SampleLabel(snap);
             replies["ready|||"] = new { initial = snap.root, git = "test-fixture" };
             replies["open|||"] = snap;

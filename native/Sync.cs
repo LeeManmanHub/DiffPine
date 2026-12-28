@@ -123,19 +123,27 @@ namespace ZhiLan
             FetchHeads(plan.remote, plan.target);
             string reference = TrackingName(plan.remote, plan.target);
             plan.tip = Oid(git.Read("rev-parse", "--verify", reference + "^{commit}").Trim());
+            InspectIncoming(plan);
+        }
+
+        // 本地分支与远端拉取共用同一条预演路径。只看本地分支时不会读取或联系远端。
+        private void InspectIncoming(SyncPlan plan)
+        {
+            bool local = plan.direction == "local";
             plan.incoming = CountRange(plan.original + ".." + plan.tip);
             plan.outgoing = CountRange(plan.tip + ".." + plan.original);
             if (plan.incoming == 0)
             {
                 plan.mode = plan.track ? "track" : "current";
-                plan.notice = plan.outgoing == 0 ? "本地和远端已经同步。" : "本地已经包含远端所有提交，可以直接推送。";
+                plan.notice = local ? "当前分支已包含所选本地分支的全部提交。" :
+                    plan.outgoing == 0 ? "本地和远端已经同步。" : "本地已经包含远端所有提交，可以直接推送。";
                 return;
             }
             plan.raw = PreviewLog(plan.original + ".." + plan.tip);
             if (plan.outgoing == 0)
             {
                 plan.mode = "pull";
-                plan.notice = "可以快进更新，不产生新的合并提交。";
+                plan.notice = local ? "可快进合并到当前分支，不切换分支，不创建额外提交。" : "可以快进更新，不产生新的合并提交。";
                 try { CheckLocalOverlap(plan.tip); }
                 catch (InvalidOperationException ex) { plan.mode = "blocked"; plan.notice = ex.Message; }
                 return;
@@ -149,21 +157,22 @@ namespace ZhiLan
             if (git.Exec(new[] { "merge-base", plan.original, plan.tip }).Code != 0)
             {
                 plan.mode = "blocked";
-                plan.notice = "未找到共同祖先，请检查远端和分支，或补全浅克隆历史。";
+                plan.notice = "未找到共同祖先，请检查分支，或补全浅克隆历史。";
                 return;
             }
             // merge-tree 只写入临时对象，不修改工作区、索引和分支。
             var trial = git.Exec(new[] { "merge-tree", "--write-tree", "--name-only", plan.original, plan.tip }, write: true);
             if (trial.Code == 1)
             {
-                plan.mode = "blocked";
+                plan.mode = "resolve";
                 var paths = Lines(trial.Text.Split(new[] { "\n\n" }, StringSplitOptions.None)[0]).Skip(1).Take(5);
-                plan.notice = "预演发现冲突，已停止。当前工作区和分支未改变。\n" + String.Join("\n", paths);
+                plan.notice = "预演发现冲突。确认后进入合并状态，逐个解决冲突，再单独确认提交。\n" + String.Join("\n", paths);
                 return;
             }
             trial.Require();
             plan.mode = "merge";
-            plan.notice = "本地和远端都有新提交。预演没有发现冲突，确认后会在本地创建合并提交，保留双方历史。";
+            plan.notice = local ? "两个分支都有新提交。预演未发现冲突，合并后先检查暂存内容，再确认创建合并提交。" :
+                "本地和远端都有新提交。预演没有发现冲突，确认后会在本地创建合并提交，保留双方历史。";
         }
 
         private string UpstreamConfig(string branch)
@@ -176,16 +185,25 @@ namespace ZhiLan
         private SyncPlan InspectSync(Request req)
         {
             pendingSync = null;
-            var info = RequireRemote(req.remote, req.version);
+            bool local = req.kind == "local";
+            var info = local ? null : RequireRemote(req.remote, req.version);
             string branch = CurrentBranch();
             if (branch == "" || current.head == "") { throw new InvalidOperationException("请先切换到本地分支并创建首次提交。"); }
             var plan = new SyncPlan {
-                branch = branch, original = current.head, version = info.version, remote = info.name,
-                direction = req.kind, target = CheckBranch(req.target), previousUpstream = UpstreamConfig(branch), track = req.track
+                branch = branch, original = current.head, version = local ? "" : info.version, remote = local ? "" : info.name,
+                direction = req.kind, target = CheckBranch(req.target), previousUpstream = local ? "" : UpstreamConfig(branch),
+                track = !local && req.track
             };
             var initial = current;
             if (req.kind == "push") { InspectPush(plan, info); }
             else if (req.kind == "pull") { InspectPull(plan); }
+            else if (local)
+            {
+                if (branch == plan.target) { throw new InvalidOperationException("请选择另一个本地分支。"); }
+                plan.tip = Oid(git.Read("rev-parse", "--verify", LocalPrefix + plan.target + "^{commit}").Trim());
+                if (plan.tip != req.oid) { throw new InvalidOperationException(InvalidPlan); }
+                InspectIncoming(plan);
+            }
             else { throw new InvalidOperationException("同步类型无效。"); }
             plan.snapshot = Refresh();
             if (initial.head != current.head || initial.raw != current.raw || initial.branch != current.branch || initial.state != current.state ||
@@ -217,8 +235,10 @@ namespace ZhiLan
             var plan = pendingSync;
             pendingSync = null;
             if (plan == null || plan.ticket != req.ticket || plan.expires < DateTime.UtcNow || plan.snapshot.token != req.token ||
-                CurrentBranch() != plan.branch || current.head != plan.original || UpstreamConfig(plan.branch) != plan.previousUpstream)
+                CurrentBranch() != plan.branch || current.head != plan.original ||
+                (plan.direction != "local" && UpstreamConfig(plan.branch) != plan.previousUpstream))
             { throw new InvalidOperationException(InvalidPlan); }
+            if (plan.direction == "local") { return ApplyIncoming(plan, req, LocalPrefix + plan.target); }
             var info = RequireRemote(plan.remote, plan.version);
             if (plan.mode == "track")
             {
@@ -243,18 +263,38 @@ namespace ZhiLan
                 PushRemote(plan, false);
                 return SetTracking(plan, "已推送到 " + plan.remote + "/" + plan.target);
             }
-            string reference = TrackingName(plan.remote, plan.target);
+            return ApplyIncoming(plan, req, TrackingName(plan.remote, plan.target));
+        }
+
+        private string ApplyIncoming(SyncPlan plan, Request req, string reference)
+        {
             if (git.Read("rev-parse", "--verify", reference).Trim() != plan.tip) { throw new InvalidOperationException(InvalidPlan); }
-            bool merge = plan.mode == "merge";
+            bool local = plan.direction == "local";
+            string source = local ? plan.target : plan.remote + "/" + plan.target;
+            bool resolving = plan.mode == "resolve";
+            bool merge = plan.mode == "merge" || resolving;
             if (merge && current.Files.Count != 0) { throw new InvalidOperationException(Stale); }
             if (!merge) { CheckLocalOverlap(plan.tip); }
             Verify(req, true);
             // 禁止隐式 stash 及覆盖被忽略的文件。只合并已展示的确定对象。
             var args = new List<string> { "-c", "branch." + plan.branch + ".mergeOptions=", "-c", "submodule.recurse=false",
                 "merge", merge ? "--no-ff" : "--ff-only", "--no-edit", "--no-autostash", "--no-overwrite-ignore", "--no-stat" };
-            if (merge) { args.AddRange(new[] { "-m", "Merge " + plan.remote + "/" + plan.target + " into " + plan.branch }); }
+            if (merge) { args.AddRange(new[] { "-m", "Merge " + source + " into " + plan.branch }); }
+            bool review = resolving || (local && merge);
+            if (review) { args.Add("--no-commit"); }
             args.Add(Oid(plan.tip));
+            if (review)
+            {
+                var result = git.Exec(args, write: true);
+                // 只有 Git 已写入正确的 MERGE_HEAD，且索引存在未合并条目，才接管退出码 1。
+                if (result.Code != 0 && !(result.Code == 1 && OperationValue("MERGE_HEAD") == plan.tip &&
+                    git.Read("ls-files", "--unmerged", "-z").Length > 0)) { result.Require(); }
+                if (OperationValue("MERGE_HEAD") != plan.tip) { throw new InvalidOperationException("合并状态已变化，请刷新核对。"); }
+                RememberMergeSource(plan);
+                return "已进入合并，尚未提交";
+            }
             git.Write(args);
+            if (local) { return "已快进合并本地分支 " + source + "，未推送"; }
             return SetTracking(plan, merge ? "已合并远端改动并保留双方历史" : "已拉取 " + plan.incoming + " 条提交");
         }
     }

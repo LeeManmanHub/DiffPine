@@ -58,6 +58,7 @@ fn event(key : String, data : String) -> Unit {
     "branch-fetch" => remote_refresh()
     "branch-new" => branch_form("new", "")
     "branch-local" => branch_form("local", data)
+    "local-preview" => inspect_local(data)
     "branch-remote" => branch_form("remote", data)
     "branch-back" => branch_dialog()
     "switch-confirm" => switch_confirm(data)
@@ -78,7 +79,31 @@ fn event(key : String, data : String) -> Unit {
     "recover" => recover_file(data)
     "settings" => settings()
     "details" => details()
-    "dismiss" => close_dialog()
+    "dismiss" =>
+      if app.dialog == "merge-editor" {
+        merge_command("leave")
+      } else {
+        close_dialog()
+      }
+    "conflicts" => merge_queue()
+    "prepare-simple" => confirm_prepare()
+    "prepare-now" => start_prepare()
+    "open-conflict" => open_conflict(data)
+    "take-left" => open_conflict(data, side="left")
+    "take-right" => open_conflict(data, side="right")
+    "merge-discard" => {
+      merge_session.file = None
+      merge_queue()
+    }
+    "merge-save" => save_merge_draft()
+    "merge-apply" => apply_merge(data)
+    "merge-finish" => end_merge(false)
+    "merge-abort" => end_merge(true)
+    "merge-submit" => submit_merge(data == "abort")
+    "merge-review" => {
+      close_dialog()
+      switch_tab("index")
+    }
     "confirm" => {
       let next = app.confirm
       close_dialog()
@@ -221,6 +246,11 @@ fn event(key : String, data : String) -> Unit {
       fetch_diff()
       update_settings()
     }
+    "accent" | "density" => {
+      save(key, data)
+      effect(key, data)
+      update_settings()
+    }
     "font" => {
       save("font", data)
       effect("font", data)
@@ -244,6 +274,8 @@ fn main {
   }
   bind(event)
   set_theme()
+  effect("accent", load("accent"))
+  effect("density", load("density"))
   effect("font", load("font"))
   rerender()
   request("ready", {}, fn(info : Intro) {

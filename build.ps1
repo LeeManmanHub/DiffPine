@@ -43,10 +43,19 @@ if (-not (Test-Path -LiteralPath "$view/lib/net462/Microsoft.Web.WebView2.WinFor
 Push-Location -LiteralPath $root
 try {
     $null = [IO.Directory]::CreateDirectory("$target/ui")
+    # 编辑器与语法支持全部打包到本地，安装包运行时无需 Node 或网络。@author liy
+    if (-not (Test-Path -LiteralPath "$root/editor/node_modules/esbuild/package.json")) {
+        & npm.cmd ci --prefix "$root/editor" --ignore-scripts --no-audit --no-fund
+        if ($LASTEXITCODE) { throw '合并编辑器依赖安装失败。' }
+    }
+    & node "$root/editor/build.mjs"
+    if ($LASTEXITCODE) { throw '合并编辑器打包失败。' }
     $native = (Get-ChildItem -LiteralPath "$root/native" -Filter '*.cs').FullName
     $common = @('/nologo','/utf8output','/codepage:65001','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll',
         '/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.Web.Extensions.dll')
     if ($Check) {
+        & node --test "$root/editor/model.test.mjs"
+        if ($LASTEXITCODE) { throw '编辑器状态测试失败。' }
         & moon check --target js
         if ($LASTEXITCODE) { throw 'MoonBit 检查失败。' }
         & moon test --target js
@@ -56,7 +65,7 @@ try {
         if ($LASTEXITCODE) { throw 'Git 集成测试编译失败。' }
         & "$CacheDir/test.exe"
         if ($LASTEXITCODE) { throw 'Git 集成测试失败。' }
-        & $csc @common /define:TEST /target:exe "/out:$CacheDir/sync-test.exe" @testSrc (Join-Path $root "tests/SyncTests.cs")
+        & $csc @common /define:TEST /target:exe "/out:$CacheDir/sync-test.exe" @testSrc (Join-Path $root "tests/SyncTests.cs") (Join-Path $root "tests/ConflictTests.cs")
         if ($LASTEXITCODE) { throw '分支同步测试编译失败。' }
         & "$CacheDir/sync-test.exe"
         if ($LASTEXITCODE) { throw '分支同步测试失败。' }
@@ -80,14 +89,16 @@ try {
         Copy-Item -LiteralPath "$moonHome/lib/core/LICENSE" -Destination "$target/MoonBit-Core-LICENSE.txt" -Force
     }
     Copy-Item -LiteralPath "$root/_build/js/release/build/app/app.js" -Destination "$target/ui/app.js" -Force
-    foreach ($file in @('index.html','bridge.js','style.css','dialogs.css','diff.css','sync.css')) {
+    Copy-Item -LiteralPath "$root/editor/dist/merge.js" -Destination "$target/ui/merge.js" -Force
+    Copy-Item -LiteralPath "$root/editor/dist/Editor-LICENSES.txt" -Destination $target -Force
+    foreach ($file in @('index.html','bridge.js','style.css','dialogs.css','diff.css','sync.css','mac.css','merge.css')) {
         Copy-Item -LiteralPath "$root/ui/$file" -Destination "$target/ui/$file" -Force
     }
     Write-Output "Built $target/ZhiLanGit.exe"
     if ($Zip) {
         $guide = "$root/docs/快速上手.md"
         if (Test-Path -LiteralPath $guide) { Copy-Item -LiteralPath $guide -Destination "$target/快速上手.md" -Force }
-        $zipPath = Join-Path $root 'release/ZhiLanGit-0.2.0-win-x64.zip'
+        $zipPath = Join-Path $root 'release/ZhiLanGit-0.3.0-win-x64.zip'
         Compress-Archive -LiteralPath $target -DestinationPath $zipPath -Force
         Get-FileHash -LiteralPath $zipPath -Algorithm SHA256 | Format-List Hash, Path
     }

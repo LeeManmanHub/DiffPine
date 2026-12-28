@@ -197,6 +197,7 @@ fn action_label(mode : String) -> String {
     "push" => "确认推送"
     "publish" => "发布新分支"
     "merge" => "合并并拉取"
+    "resolve" => "开始合并并解决冲突"
     "track" => "设置上游"
     _ => "完成"
   }
@@ -242,7 +243,9 @@ fn repo_write(op : String, args : Json, title : String, wait : String) -> Unit {
       busy(false)
       close_dialog()
       accept(data.snapshot, op)
-      if op == "fetch" {
+      if op == "syncApply" && merging() {
+        merge_queue()
+      } else if op == "fetch" {
         load_refs("branches", remote=refs.remote)
       } else {
         toast(data.notice)

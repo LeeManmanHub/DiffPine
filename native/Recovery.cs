@@ -71,11 +71,24 @@ namespace ZhiLan
         // 备份在仓库外。元数据在执行 Git 前写盘，意外中断后仍能手动取回原文件。
         private void WithBackup(Request req, string label, Action change)
         {
-            var file = Local(req.path, true);
+            PreserveFile(req.path, label, () => CheckedPreview(req).canRestore, change);
+        }
+
+        // 回滚、冲突覆盖和中止合并共用原始字节备份，调用方负责校验预览版本。
+        private void PreserveFile(string path, string label, Func<bool> verify, Action change)
+        {
+            var entry = PrepareFileBackup(path, label, verify);
+            change();
+            CompleteFileBackup(entry);
+        }
+
+        private Recovery PrepareFileBackup(string path, string label, Func<bool> verify)
+        {
+            var file = Local(path, true);
             var now = DateTime.Now;
             var entry = new Recovery {
                 ticket = now.ToString("yyyyMMddHHmmssfff") + "-" + Guid.NewGuid().ToString("N").Substring(0, 12),
-                path = req.path, date = new DateTimeOffset(now).ToUnixTimeMilliseconds().ToString(), label = label,
+                path = path, date = new DateTimeOffset(now).ToUnixTimeMilliseconds().ToString(), label = label,
                 before = Fingerprint(file), after = "", restored = false
             };
             var dir = BackupDir(entry.ticket);
@@ -86,10 +99,14 @@ namespace ZhiLan
                 File.Copy(file, copy, false);
                 if (Fingerprint(copy) != entry.before) { throw new InvalidOperationException(Stale); }
             }
-            if (!CheckedPreview(req).canRestore || entry.before != Fingerprint(file)) { throw new InvalidOperationException(Stale); }
+            if (!verify() || entry.before != Fingerprint(file)) { throw new InvalidOperationException(Stale); }
             SaveRecord(entry);
-            change();
-            entry.after = Fingerprint(file);
+            return entry;
+        }
+
+        private void CompleteFileBackup(Recovery entry)
+        {
+            entry.after = Fingerprint(Local(entry.path, true));
             SaveRecord(entry);
         }
 

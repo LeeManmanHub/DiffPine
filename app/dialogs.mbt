@@ -1,6 +1,9 @@
 ///|
 /// 模态窗口统一拦截写入前的确认、设置和恢复操作。@author liy
 fn close_dialog() -> Unit {
+  if app.dialog == "merge-editor" {
+    destroy_merge_editor()
+  }
   refs.plan = None
   refs.revision = ""
   app.dialog = ""
@@ -16,6 +19,9 @@ fn modal(
   content : String,
   footer~ : String = "",
 ) -> Unit {
+  if app.dialog == "merge-editor" {
+    destroy_merge_editor()
+  }
   app.dialog = name
   let tail = if footer == "" {
     ""
@@ -71,6 +77,37 @@ fn settings() -> Unit {
       app.dark,
     ),
   )
+  for
+    row in [
+      (
+        "accent",
+        "强调色",
+        [("blue", "蓝色"), ("teal", "青绿"), ("violet", "紫色")],
+      ),
+      (
+        "density",
+        "目录行距",
+        [("normal", "标准"), ("dense", "紧凑"), ("wide", "宽松")],
+      ),
+    ] {
+    let saved = load(row.0)
+    out.write_string(
+      "<div class='preference'><b>\{row.1}</b><div class='segments'>",
+    )
+    for i, item in row.2 {
+      out.write_string(
+        button(
+          row.0,
+          "",
+          item.1,
+          "",
+          data=item.0,
+          cls=active(saved == item.0 || (i == 0 && saved == "")),
+        ),
+      )
+    }
+    out.write_string("</div></div>")
+  }
   out.write_string(
     flag(
       "compact",
@@ -134,11 +171,15 @@ fn settings() -> Unit {
       ("确认提交清单", "Ctrl ↵"),
       ("复制完整路径", "Ctrl Shift C"),
       ("定位文件", "Ctrl Shift E"),
+      ("上个 / 下个合并块", "Shift F7 / F7"),
+      ("合入本地 / 传入", "Alt ← / →"),
+      ("确认区块手改", "Alt ↵"),
+      ("保存合并草稿", "Ctrl S"),
     ] {
     out.write_string("<span>\{pair.0}<kbd>\{pair.1}</kbd></span>")
   }
   out.write_string(
-    "</div><p class='subtle'>枝览 Git 0.2.0　·　MoonBit / Windows x64<br>提交只写入本地。手动获取、拉取或推送时才连接远端。</p>",
+    "</div><p class='subtle'>枝览 Git 0.3.0　·　MoonBit / Windows x64<br>提交只写入本地。手动获取、拉取或推送时才连接远端。</p>",
   )
   modal("settings", "显示与快捷键", out.to_string())
 }

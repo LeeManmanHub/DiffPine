@@ -1,0 +1,84 @@
+/* 枝览的窗口色板与系统式控件。沿用 Windows 系统标题栏及快捷键。@author liy */
+:root {
+  --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+  --mono: "SFMono-Regular", "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
+  --bg: #fff; --panel: #f6f6f8; --soft: #ebebef; --hover: #1717220e;
+  --line: #dedee3; --border: #ceced4; --faint: #eeeef2;
+  --text: #1d1d21; --body: #37373e; --faded: #666670; --light: #878792;
+  --brand: #0674e7; --accent: #066ad3; --accent-hover: #0064ca; --accent-bg: #e0edff;
+  --side: #f3f3f6; --glass: #f9f9fbef; --button: #fff; --raised: #ffffff;
+  --shadow: 0 20px 68px #13152c29, 0 3px 11px #14152e18, 0 0 0 1px #32304413;
+  --soft-shadow: 0 1px 3px #1b173619, 0 0 0 .5px #11112614;
+}
+:root[data-theme=dark] {
+  --bg: #1d1d20; --panel: #262629; --soft: #303034; --hover: #ffffff0e;
+  --line: #3a3a40; --border: #48484e; --faint: #303035;
+  --text: #f4f4f6; --body: #dedee4; --faded: #aeafb9; --light: #9696a2;
+  --brand: #0a72df; --accent: #68b2ff; --accent-hover: #167fec; --accent-bg: #233e60;
+  --side: #242428; --glass: #2b2b2ef5; --button: #3c3c40; --raised: #49494e;
+  --shadow: 0 22px 76px #0007, 0 4px 10px #0003, 0 0 0 1px #ffffff0d;
+  --soft-shadow: 0 1px 3px #0004, 0 0 0 .5px #eee1;
+}
+:root[data-accent=teal] { --brand: #007e73; --accent: #00766c; --accent-hover: #006c61; --accent-bg: #d8f2ed; }
+:root[data-accent=violet] { --brand: #7152cd; --accent: #7042bf; --accent-hover: #6544be; --accent-bg: #eee7ff; }
+:root[data-accent=teal][data-theme=dark] { --accent: #63ddc5; --accent-bg: #153f3a; }
+:root[data-accent=violet][data-theme=dark] { --accent: #c5a2ff; --accent-bg: #412e65; }
+
+body { text-rendering: optimizeLegibility; }
+header { background: linear-gradient(to bottom,var(--glass),var(--panel)); gap: clamp(6px,1.4vw,24px); }
+header .repo-tools { border-left: 0; padding-left: 0; }
+header .repo .i:first-child, .directory .file-name > .i { color: #3398eb; fill: #53b6fb30; }
+header .brand { letter-spacing: -.5px; }
+header .repo, header .branch { border-radius: 7px; }
+header nav, .segments { background: color-mix(in srgb,var(--text) 7%,var(--panel)); border-radius: 9px; }
+header nav { align-self: center; gap: 2px; padding: 3px; height: 35px; margin: 0 auto; }
+header nav .tab { border-radius: 7px; color: var(--body); }
+.tab.active::after { display: none; }
+header nav .tab.active, .segments .btn.active, .segments .btn.active:hover:not(:disabled) {
+  background: var(--raised); color: var(--text); box-shadow: var(--soft-shadow);
+}
+.tab.active .i { color: var(--accent); }
+.tab .qty { font-weight: 600; border-radius: 10px; background: var(--hover); color: var(--faded); }
+header .tools.end { margin-left: 0; }
+[data-page=welcome] header .tools.end { margin-left: auto; }
+.btn, .segments .btn { border-radius: 7px; }
+.btn.outlined { background: var(--button); border-color: color-mix(in srgb,var(--text) 14%,transparent); box-shadow: 0 1px 2px #0000000b; }
+.btn.primary {
+  background: linear-gradient(color-mix(in srgb,var(--brand) 92%,white),var(--brand));
+  border-color: #16173918; box-shadow: inset 0 1px 0 #ffffff1c,0 1px 2px #0000000f;
+}
+.btn.primary:disabled { box-shadow: none; }
+input, select, textarea, #message, .finder input { border-radius: 8px; }
+.finder input { border-color: transparent; background-color: color-mix(in srgb,var(--text) 5%,var(--panel)); }
+.finder input:focus { border-color: var(--accent); background-color: var(--bg); }
+#sidebar { background: linear-gradient(155deg,var(--side),color-mix(in srgb,var(--side) 97%,var(--accent))); }
+#composer { background: color-mix(in srgb,var(--panel) 80%,transparent); }
+.row { border-radius: 7px; }
+.row.active::before { display: none; }
+.row.active { background: color-mix(in srgb,var(--accent) 16%,var(--bg)); }
+body[data-density=dense] .row { height: 25px; font-size: 12px; }
+body[data-density=wide] .row { height: 37px; }
+body[data-density=dense] .log-item { padding-block: 9px; }
+body[data-density=wide] .log-item { padding-block: 17px; }
+footer { background: var(--panel); }
+dialog, .welcome { border-radius: 15px; border: 1px solid color-mix(in srgb,var(--text) 10%,transparent); box-shadow: var(--shadow); }
+dialog::backdrop { background: #11112242; backdrop-filter: blur(2px); }
+.modal-head, .modal-foot { background: var(--glass); }
+.modal-head { padding-block: 12px; }
+.modal-foot { padding-block: 13px; }
+.modal-foot .btn { height: 32px; }
+.dialog-note.success { color: var(--accent); background: var(--accent-bg); }
+.branch-choice { display: flex; align-items: center; gap: 8px; padding-right: 5px; }
+.branch-choice .branch-entry { min-width: 0; flex: 1; }
+.branch-choice > .btn { height: 27px; color: var(--accent); flex: none; }
+#welcome { background: linear-gradient(125deg,var(--side),var(--panel) 55%,var(--soft)); }
+.welcome .intro { background: linear-gradient(145deg,color-mix(in srgb,var(--accent) 5%,var(--panel)),var(--side)); border-radius: 15px 0 0 15px; }
+@media (max-width:1060px) {
+  header nav .tab { padding-inline: 7px; }
+  header .brand strong { display: none; }
+  header .repo-tools { gap: 0; }
+}
+@media (max-width:888px) {
+  header nav .tab { padding-inline: 5px; }
+  header { padding-inline: 9px; }
+}

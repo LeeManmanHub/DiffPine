@@ -19,6 +19,7 @@ namespace ZhiLan
                     if (req.path != repo.Root) { throw new InvalidOperationException("样例路径不符"); }
                     return repo.Refresh();
                 case "refresh": case "diff": case "log": case "changed":
+                case "conflict": case "saveDraft": case "resolve": case "finishMerge": case "abortMerge":
                 case "branches": case "switch": case "fetch": case "syncPreview": case "syncApply":
                     return repo.Dispatch(req);
                 default: throw new InvalidOperationException("不在分支流程测试范围内");
@@ -36,7 +37,9 @@ namespace ZhiLan
             string location = Path.Combine(dir, "sample");
             repo = new Repository(location);
             var snap = repo.Refresh();
-            if (repo.Root != location || snap.branch != "feature/order-filter" || snap.Files.Count != 6 ||
+            bool matches = (snap.branch == "feature/order-filter" && snap.Files.Count == 6) ||
+                (snap.branch == "feature/order-review" && snap.Files.Count == 0 && File.Exists(Path.Combine(location, "app/src/orders/summary.ts")));
+            if (repo.Root != location || !matches ||
                 !File.Exists(Path.Combine(location, ".git", "演练远端.git", "HEAD")))
             { throw new InvalidOperationException("只允许检查新建的同步样例。"); }
             var names = (BranchList)repo.Dispatch(new Request { action = "branches", repo = location, token = snap.token });

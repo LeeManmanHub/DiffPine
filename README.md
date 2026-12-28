@@ -4,11 +4,18 @@
 
 [快速上手与安全边界](docs/快速上手.md)
 
+本地分支列表支持预览并合入当前分支，无需绑定远端。发生冲突时与拉取共用同一套处理流程。
+
+0.3.0 增加三栏合并。左侧本地、右侧传入，中间可以编辑完整代码。支持逐块选择、按顺序保留双方、简单冲突建议、撤销重做、离线草稿、双栏对比、逐文件暂存和最终确认。可调整强调色、目录密度、字号、换行、列宽和自动合入行为。
+
 ## 实现
 
 - `app/` 是 MoonBit 主程序，负责 Git 状态与历史解析、目录聚合、筛选、差异行配对、行内高亮、视图、审阅状态、分支筛选、同步目标选择和确认流程。编译为 JS 目标。
 - `native/` 是 .NET Framework 窗口与本机 Git 适配层，使用 WinForms、WebView2、Windows 文件夹选择器及标准 Git 命令。按路径限制操作、校验预览和创建本地恢复记录。
 - `ui/` 提供 DOM 与 WebView2 消息适配、图标和样式，无需本地 HTTP 服务，勾选状态直接反映 Git 索引。
+- `app/merge_blocks.mbt` 根据共同祖先和 Git 变更范围划分区块并生成简单冲突建议。`merge_ui.mbt`、`merge_queue.mbt` 和 `merge_editor.mbt` 负责冲突列表、批量草稿和提交确认。
+- `editor/` 提供 CodeMirror 6 三栏编辑、合入操作与两两对比。`model.js` 使用文本锚点和编辑器的同一份撤销历史，`workspace.js` 负责联动、分隔线和操作带，`view.js` 负责语法、实际折行高度与占位行。运行时完全离线，依赖许可证随包附在 `Editor-LICENSES.txt`。
+- `native/ConflictFile.cs` 读取未合并索引的多个版本，`Resolve.cs` 校验快照并备份、应用单个文件，`MergeOperation.cs` 负责继续或中止已进行的 Git 操作。
 - `tests/` 通过新建的临时仓库做真实 Git 集成测试。桌面测试专用代码只在单独的测试构建中启用。
 
 ## 构建与检查
@@ -18,6 +25,7 @@
 ```powershell
 moon check --target js
 moon test --target js
+npm ci --prefix ./editor --ignore-scripts --no-fund --no-audit
 ./build.ps1 -Check -Zip
 ```
 
@@ -54,8 +62,12 @@ Get-Content .qa/results/result.txt
 $cache = Join-Path $env:LOCALAPPDATA 'ZhiLanGit-build'
 npm install --prefix "$cache/tests-js" --ignore-scripts --no-fund --no-audit --save-exact jsdom@26.1.0
 ./scripts/Test-Flow.ps1 -CacheDir $cache
+./scripts/Test-Flow.ps1 -CacheDir $cache -Merge
+./scripts/Test-Browser.ps1 -Merge
 ```
 
 若需要独立演练环境，运行 `./scripts/New-Sample.ps1`。脚本只创建新的本地样例，已有同名目录时会停止。默认样例无远端。运行 `./scripts/New-Sample.ps1 -WithRemote` 可在 `release/分支同步试用` 创建另一份样例，唯一远端为其 `.git/演练远端.git`。先推送当前分支，再切换到 `main` 拉取协作说明，也可以从远端检出 `team/mobile`。
+
+`Test-Flow.ps1 -Merge` 会建立分叉的工作区和裸仓库，经由真实的拉取预演、合并、草稿恢复、手动编辑、暂存和双亲提交校验端到端行为。`Test-Browser.ps1 -Merge` 用录制的只读结果验证视觉和键盘交互，不会接收真实 Git 写入。`./scripts/New-ConflictSample.ps1 -StartMerge` 单独生成一份可自己操作的合并冲突试用仓库，已有目录不会覆盖。
 
 本项目源码、发布目录和样例仓库相互隔离。发布物、临时仓库和编译缓存都在忽略清单内。

@@ -33,7 +33,7 @@ namespace ZhiLan
             Entry file = Find(req);
             bool work = req.kind == "work", index = req.kind == "index", past = req.kind == "history";
             var view = new Preview();
-            if (file.Conflict) { view.notice = "此文件存在合并冲突。请在编辑器中解决冲突，再刷新工作区。"; return view; }
+            if (file.Conflict) { view.notice = "双击文件或选择“三栏解决冲突”，再核对并应用结果。"; return view; }
             if (!(work || index || past) || (work && !file.Pending) || (index && !file.Staged))
             { throw new InvalidOperationException(Stale); }
             var args = past ? TreeArgs(req.oid) : new List<string> { "diff", "--no-ext-diff", "--no-textconv", "--find-renames" };

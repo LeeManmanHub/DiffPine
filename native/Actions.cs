@@ -101,6 +101,9 @@ namespace ZhiLan
                 case "changed": return Changed(req.oid);
                 case "diff": return Diff(req);
                 case "branches": return Branches();
+                case "conflict": return ReadConflict(req);
+                case "saveDraft": return SaveMergeDraft(req);
+                case "resolve": case "finishMerge": case "abortMerge": return HandleMerge(req);
             }
             Verify(req, true);
             string notice;

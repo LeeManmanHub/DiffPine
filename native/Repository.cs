@@ -24,8 +24,10 @@ namespace ZhiLan
     internal sealed class Snapshot
     {
         public string root, name, branch, tracking, head, state, raw, token;
+        public string operation = "", mergeHead = "", mergeMessage = "";
         public Dictionary<string, string> stamps = new Dictionary<string, string>(StringComparer.Ordinal);
         internal readonly Dictionary<string, Entry> Files = new Dictionary<string, Entry>(StringComparer.Ordinal);
+        internal readonly Dictionary<string, string> Stages = new Dictionary<string, string>(StringComparer.Ordinal);
     }
 
     internal sealed partial class Repository
@@ -148,7 +150,9 @@ namespace ZhiLan
                 indexed.TryGetValue(file.Path, out item);
                 snap.stamps[file.Path] = Git.Digest(file.X + file.Y + "|" + item + "|" + Stamp(file.Path)).Substring(0, 24);
             }
-            snap.token = Git.Digest(snap.head + "\0" + status + "\0" + delta + "\0" + snap.state + "\0" + String.Join(",", snap.stamps.Values));
+            // 进行中的操作及冲突各阶段也参与快照校验。外部重新合并后旧窗口不能继续写入。
+            string merging = ReadOperation(snap);
+            snap.token = Git.Digest(merging + "\0" + snap.head + "\0" + status + "\0" + delta + "\0" + snap.state + "\0" + String.Join(",", snap.stamps.Values));
             current = snap;
             return snap;
         }
@@ -158,7 +162,7 @@ namespace ZhiLan
             var value = fresh ? Refresh() : current;
             if (value == null || req.repo != Root || req.token != value.token) { throw new InvalidOperationException(Stale); }
             if (fresh && (value.state != "" || value.Files.Values.Any(f => f.Conflict)))
-            { throw new InvalidOperationException("仓库处于合并、冲突或其他 Git 操作中。为安全起见，当前仅供查看。"); }
+            { throw new InvalidOperationException("仓库有进行中的 Git 操作，请先处理冲突或完成当前操作。"); }
             return value;
         }
 

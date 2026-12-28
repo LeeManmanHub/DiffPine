@@ -41,7 +41,8 @@ fn fetch_diff(reset~ : Bool = true) -> Unit {
   if reset {
     effect("reset", "diff-scroll")
   }
-  if app.focus == "" {
+  if app.focus == "" ||
+    (!is_past() && app.files.any(f => f.path == app.focus && f.conflict())) {
     app.loading = false
     render_review()
     return
@@ -382,6 +383,11 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
   app.epoch += 1
   app.serial += 1
   let changed = app.repo.branch != snap.branch || app.repo.root != snap.root
+  if changed ||
+    app.repo.mergeHead != snap.mergeHead ||
+    app.repo.operation != snap.operation {
+    draft_batch.created.clear()
+  }
   app.repo = snap
   app.files = parse_status(snap.raw)
   if reason == "open" || changed || reason == "switch" {
@@ -402,6 +408,9 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
     save(branch_key("draft", snap), "")
   }
   if reason == "commit" ||
+    reason == "resolve" ||
+    reason == "finishMerge" ||
+    reason == "abortMerge" ||
     reason == "undo" ||
     (reason == "restore" && is_past()) ||
     reason == "recover" {
@@ -433,6 +442,9 @@ fn open_repo(path : String) -> Unit {
       busy(false)
       close_dialog()
       accept(snap, "open")
+      if merging() {
+        merge_queue()
+      }
     },
     fail=fn(msg) {
       busy(false)

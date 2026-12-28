@@ -1,0 +1,138 @@
+/** 拉取冲突到完成合并的前后端联调，使用真实 Git 与 CodeMirror，不操作桌面。@author liy */
+'use strict';
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+module.exports = async function mergeFlow(h) {
+  const {w,get,git,repo,text,mode,branch,check,click,fill,dialog,done,waitFor,file,failures,pause}=h;
+  const ts='app/src/orders/summary.ts', java='service/orders/OrderService.java';
+  const current=()=>git('rev-parse','HEAD');
+  const unresolved=()=>git('diff','--name-only','--diff-filter=U');
+  const initial=current(), upstream=git('rev-parse','@{u}');
+  const cmd=k=>get('[data-merge="'+k+'"]');
+  const run=k=>{
+    const btn=cmd(k);
+    assert.ok(btn && !btn.disabled,'合并按钮不可用 '+k+' '+text('#mc-count')+' '+text('#mc-status'));
+    btn.click();
+  };
+  const confirm=()=>get('#mc-options .primary').click();
+  const result=()=>w.zhilanMerge.data('result');
+  const draft=()=>JSON.parse(w.zhilanMerge.data('draft'));
+  const editor=()=>mode('merge-editor') && get('#mc-result .cm-content');
+  const status=()=>text('#mc-count');
+  const source=()=>fs.readFileSync(path.join(repo,ts),'utf8');
+  w.eval(file('bridge.js'));
+  w.eval(file('merge.js'));
+  w.eval(file('app.js'));
+  await waitFor(()=>branch()==='feature/order-review');
+  await dialog('branches','branches');
+  click('local-preview','team/出库');
+  await waitFor(()=>mode('plan'));
+  check(text('dialog').includes('本地合并预览') && text('dialog').includes('待合入提交') &&
+    !get('.remote-address') && !unresolved(),'所选本地分支可独立预演，工作区不提前改变');
+  click('plan-commit');
+  await waitFor(()=>mode('plan-review') && get('#sync-diff-scroll'));
+  check(text('.plan-tree').includes('summary.ts') && text('dialog').includes('返回合并预览'),'本地合并预览同样支持按目录审阅提交');
+  click('plan-back');
+  await dialog('confirm','conflicts');
+  click('open-conflict',ts);
+  await waitFor(editor);
+  check(text('#mc-right-label')==='team/出库' && text('.mc-right .mc-pane-label')==='传入',
+    '合入本地分支时右栏显示确切来源');
+  run('leave');
+  await dialog('merge-abort','merge-final');
+  await done('merge-submit');
+  check(current()===initial && !git('status','--porcelain') && git('rev-parse','refs/heads/team/出库')===upstream,
+    '确认中止本地合并，两个分支不变且工作区恢复');
+  await dialog('pull','sync');
+  await dialog('sync-inspect','plan');
+  check(text('dialog').includes('开始合并并解决冲突') && !unresolved() && current()===initial,'预演给出明确冲突入口，没有提前合并');
+  await dialog('confirm','conflicts');
+  check(unresolved().includes(java) && unresolved().includes(ts) && get('.resolved-files') && current()===initial,
+    '确认进入 MERGE_HEAD，队列同时显示待处理文件与自动暂存内容');
+  const disk=source();
+  await dialog('prepare-simple','prepare-info');
+  await dialog('prepare-now','conflicts');
+  check(text('dialog').includes('已预填 1 处') && source()===disk && unresolved().includes(ts),'批量预填识别同一行的独立改动，仅写本机草稿');
+  click('dismiss');
+  const entry=get('.file-name[data-unmerged]');
+  entry.dispatchEvent(new w.MouseEvent('click',{bubbles:true,detail:1}));
+  get('.file-name[data-unmerged]').dispatchEvent(new w.MouseEvent('click',{bubbles:true,detail:2}));
+  await waitFor(editor);
+  check(result().includes('export const maxRows = 50') && status().includes('2 处') &&
+    text('#mc-right-label').includes('origin/feature/order-review'),'双击打开冲突文件，恢复预填并显示传入分支');
+  run('leave');
+  await waitFor(()=>mode('conflicts'));
+  click('open-conflict',ts);
+  await waitFor(editor);
+  run('more'); run('rebuild'); confirm();
+  check(['left','right'].every(n=>get('#mc-'+n+' .cm-content').getAttribute('contenteditable')==='false') &&
+    get('#mc-result .cm-content').getAttribute('contenteditable')==='true','左右代码只读，合并结果可编辑');
+  check(draft().ranges.length===5 && status().includes('3 处') && result().includes('toFixed(3)') &&
+    result().includes('console.info') && !result().includes('<<<<<<<'),'三处冲突，两个单侧改动自动合入');
+  check(cmd('apply').disabled,'冲突未确认时无法应用');
+  run('search');
+  check(!!get('#mc-find-result [name="search"]') && !get('.mc-split .cm-panel'),'搜索显示在三栏上方，代码仍共用起点');
+  get('#mc-find-result button[name="close"]').click();
+  run('compare');
+  check(!!get('.cm-mergeView') && result().includes('const maxRows = 20'),'切换到只读对比保留结果');
+  get('#mc-a').value='3';
+  get('#mc-a').dispatchEvent(new w.Event('change',{bubbles:true}));
+  run('back');
+  run('smart');
+  check(result().includes('export const maxRows = 50') && status().includes('2 处'),'同一行不同位置的改动可简单合并');
+  w.document.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'F7',bubbles:true,cancelable:true}));
+  check(draft().active===3,'动态箭头移除后 F7 仍会定位到下一处冲突');
+  w.document.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'F7',shiftKey:true,bubbles:true,cancelable:true}));
+  check(draft().active===1,'Shift+F7 回到上一处未决冲突');
+  run('lr');
+  check(result().includes('销售单') && result().includes('出库单'),'当前块先本地再传入');
+  run('undo');
+  check(!result().includes('出库单') && status().includes('2 处'),'撤销同步还原代码与区块状态');
+  run('redo'); run('undo');
+  run('left');
+  check(result().includes('销售单') && !result().includes('出库单'),'采用本地并定位到最后一个未决块');
+  check(w.editorState==='dirty','已通知 Windows 窗口当前有未保存的合并修改');
+  h.channel.dispatchEvent(new w.MessageEvent('message',{data:JSON.stringify({id:0,command:'exit'})}));
+  check(text('#mc-question').includes('退出枝览') && source()===disk,'原生关窗信号会先询问草稿处理方式');
+  get('#mc-options .outlined').click();
+  check(result().includes('销售单'),'取消关窗保留编辑器和结果');
+  h.channel.dispatchEvent(new w.MessageEvent('message',{data:JSON.stringify({id:0,command:'exit'})}));
+  confirm();
+  await waitFor(()=>mode('conflicts'));
+  check(w.editorState==='exit','收到落盘回执后才向窗口确认可退出');
+  check(source()===disk && unresolved().includes(ts),'保存草稿未写工作区或索引');
+  await dialog('prepare-simple','prepare-info');
+  await dialog('prepare-now','conflicts');
+  check(text('dialog').includes('已有草稿'),'再次批量预填不会覆盖已保存的人工选择');
+  click('open-conflict',ts);
+  await waitFor(editor);
+  check(text('#mc-message').includes('恢复') && status().includes('1 处') && result().includes('销售单'),'按对象版本恢复草稿与选边状态');
+  await pause(80);
+  const line=Array.from(get('#mc-result').querySelectorAll('.cm-line')).find(n=>n.textContent.includes('const caption'));
+  assert.ok(line,'可编辑区域应有摘要描述');
+  line.textContent='  const caption = "复核后发货"';
+  await waitFor(()=>result().includes('复核后发货'));
+  check(cmd('apply').disabled && draft().ranges.some(row=>row[2]==='edited'),'真实编辑事件将当前块重新标为待确认');
+  run('manual');
+  check(!cmd('apply').disabled && status().includes('全部已处理'),'手改确认后可以应用');
+  run('apply');
+  check(text('#mc-description').includes('只暂存') && source()===disk,'确认窗口中没有提前写盘');
+  confirm();
+  await waitFor(()=>editor() && text('#mc-filename').includes('OrderService'));
+  check(unresolved()===java && git('show',':'+ts).includes('复核后发货') && current()===initial,'应用单个结果并打开下一个冲突，没有自动提交');
+  run('right'); run('right');
+  check(result().includes('return 50;') && result().includes('待出库'),'第二个文件按块选择传入');
+  run('apply'); confirm();
+  await waitFor(()=>mode('conflicts'));
+  check(!unresolved() && current()===initial && text('dialog').includes('检查合并结果'),'最后一处解决后停在合并检查');
+  await dialog('merge-finish','merge-final');
+  const message='feat(订单): 合并冲突演练';
+  fill('merge-message',message);
+  await done('merge-submit');
+  check(git('log','-1','--format=%P')===initial+' '+upstream && git('log','-1','--format=%s')===message &&
+    !git('status','--porcelain') && git('rev-parse','@{u}')===upstream,'确认后生成双亲合并提交，工作区干净且未推送');
+  check(!failures.length,'无未处理界面错误');
+  console.log('PASS merge flow');
+};

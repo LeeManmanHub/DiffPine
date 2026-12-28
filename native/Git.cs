@@ -32,6 +32,7 @@ namespace ZhiLan
         public string target { get; set; }
         public string source { get; set; }
         public bool track { get; set; }
+        public bool confirmDelete { get; set; }
     }
 
     // 仅读取必要长度，但始终排空标准流，避免 Git 阻塞。

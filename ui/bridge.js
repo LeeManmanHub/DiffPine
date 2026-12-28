@@ -35,6 +35,7 @@
         hint.setAttribute('role', 'alert');
         dialog.querySelector('.modal-head')?.after(hint);
       }
+      hint.classList.toggle('success', !error);
       hint.textContent = text;
       return;
     }
@@ -56,6 +57,10 @@
   }
   webview?.addEventListener('message', event => {
     const message = JSON.parse(event.data);
+    if (message.id === 0 && message.command === 'exit') {
+      window.zhilanMerge?.command('exit');
+      return;
+    }
     const callback = callbacks.get(message.id);
     if (!callback) { return; }
     callbacks.delete(message.id);
@@ -157,6 +162,8 @@
     switch (name) {
       case 'theme': document.documentElement.dataset.theme = text; break;
       case 'page': body.dataset.page = text; break;
+      case 'accent': document.documentElement.dataset.accent = text; break;
+      case 'density': body.dataset.density = text; break;
       case 'busy':
         body.classList.toggle('busy', Boolean(text));
         if (byId('message')) { byId('message').readOnly = Boolean(text); }
@@ -179,7 +186,7 @@
           if (text === 'open') { dialog.querySelector('input')?.focus(); }
           if (text === 'branches') { byId('branch-filter')?.focus(); }
           if (text === 'branch-form') { byId('local-name')?.focus(); }
-          if (text === 'plan') { dialog.querySelector('[data-action=sync-back]')?.focus(); }
+          if (text === 'plan') { dialog.querySelector('[data-action=sync-back], [data-action=branch-back]')?.focus(); }
           if (text === 'confirm') { dialog.querySelector('.modal-foot [data-action=dismiss]')?.focus(); }
         }
         break;
@@ -201,8 +208,21 @@
     if (handler) { handler(key, value); }
   }
 
+  // 第一次选中会重绘文件树，浏览器可能不再发出 dblclick，按路径识别连续点击。
+  let lastSelection = null;
   document.addEventListener('click', event => {
     const target = event.target.closest('button[data-action]');
+    const previous = lastSelection;
+    lastSelection = null;
+    if (target?.dataset.unmerged && !target.disabled) {
+      const path = target.dataset.value;
+      if ((previous && previous.path === path && event.timeStamp - previous.time < 450) ||
+          (event.detail === 0 && target.closest('.row.active'))) {
+        send('open-conflict', path);
+        return;
+      }
+      lastSelection = { path, time: event.timeStamp };
+    }
     if (target && !target.disabled) { send(target.dataset.action, target.dataset.value || ''); }
   });
   dialog.addEventListener('cancel', event => { event.preventDefault(); send('dismiss'); });
@@ -298,5 +318,9 @@
     return d.getFullYear() + '-' + pair(d.getMonth() + 1) + '-' + pair(d.getDate()) + ' ' + pair(d.getHours()) + ':' + pair(d.getMinutes());
   }
 
-  window.zhilan = { bind: fn => { handler = fn; }, native, put, effect, load, save, parseTime };
+  // 关窗信号没有仓库参数，也不经过 Git 请求队列。
+  function editorState(kind) {
+    webview?.postMessage(JSON.stringify({ id: 0, action: 'editorState', kind }));
+  }
+  window.zhilan = { editorState, bind: fn => { handler = fn; }, native, put, effect, load, save, parseTime };
 })();
