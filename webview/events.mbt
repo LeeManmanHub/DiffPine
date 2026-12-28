@@ -13,6 +13,22 @@ fn on_click(event : Event) -> Unit {
     open_tree_menu(event)
     return
   }
+  if button.data("action") == "toggle-dock" {
+    // 读取实际宽度，兼容首次在窄窗口打开时自动收起的状态。
+    let mode = match body().data("dock") {
+      "wide" => "rail"
+      "rail" => "wide"
+      _ =>
+        if by_id("dock").rect().number("width") < 120.0 {
+          "wide"
+        } else {
+          "rail"
+        }
+    }
+    body().put_data("dock", mode)
+    save("dock", mode)
+    return
+  }
   let path = button.data("value")
   if button.data("unmerged") != "" {
     // 选中后节点会被局部重画，使用路径和时间识别第二次点击。

@@ -165,10 +165,13 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
   const addedText = () => git('show',':'+candidate);
   await step('select',orders);
   check(!get('[data-action=stage-one]') && !get('.file-toolbar [data-action=seen]') && !staged().includes(candidate), '文件操作移到菜单，预览不改变暂存区');
+  const tide = () => parseFloat(get('#dock').style.getPropertyValue('--reviewed'));
+  const beforeReview = tide();
   await right(candidate,'menu-seen');
+  check(tide()>beforeReview && get('#tide-label').dataset.tip.includes(text('#review-count')), '水位与紧凑模式提示同步显示审阅进度');
   check(row(candidate).querySelector('.seen') && text('.file-toolbar').includes('index.vue'), '右键另一行只标记该文件，不切换当前预览');
   await right(candidate,'menu-seen');
-  check(!row(candidate).querySelector('.seen'),'右键撤销已阅');
+  check(!row(candidate).querySelector('.seen') && tide()===beforeReview,'右键撤销已阅并恢复水位');
   await step('toggle-dir','');
   check(chosen(orders) && chosen(candidate) && !staged().includes(candidate) && !staged().includes(artifact),'全选只改变提交清单，不写入索引');
   await step('toggle-dir','');

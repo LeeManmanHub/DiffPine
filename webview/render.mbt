@@ -41,6 +41,9 @@ fn keep_search(region : Node, focus : Node, html : String) -> Bool {
 
 ///|
 fn put(id : String, html : String) -> Unit {
+  if id == "review-count" {
+    by_id("tide-label").put_data("tip", "已审阅 " + html)
+  }
   if id == "explorer" || id == "dialog" || id == "review" {
     hide_tree_menu()
   }
@@ -103,6 +106,7 @@ extern "js" fn reveal(selector : String) -> Unit =
 ///|
 fn effect(name : String, text : String) -> Unit {
   match name {
+    "tide" => by_id("dock").style("--reviewed", text + "%")
     "shortcut-map" => bindings.current = @shortcuts.bindings(text)
     "theme" | "accent" => @dom.root().put_data(name, text)
     "page" | "density" => body().put_data(name, text)

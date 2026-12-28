@@ -81,12 +81,12 @@ svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor;
 ::-webkit-scrollbar-thumb { background: color-mix(in srgb,var(--faded) 32%,transparent); border: 2px solid transparent; border-radius: 6px; background-clip: content-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: color-mix(in srgb,var(--faded) 57%,transparent); }
 ::-webkit-scrollbar-corner { background: transparent; }
-.truncate, .truncate > b, .truncate > small, .repo b, .branch span, .track { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.tools, .line, .statusline, .brand, .review-progress, .repo-tools { display: flex; align-items: center; gap: 5px; }
+.truncate, .truncate > b, .truncate > small, .track { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.tools, .line, .statusline, .brand, .review-progress { display: flex; align-items: center; gap: 5px; }
 .tools { flex: none; }
 .end { margin-left: auto; }
 .btn, .link { display: inline-flex; align-items: center; justify-content: center; gap: 6px; height: 30px; color: var(--body); white-space: nowrap; padding: 0 10px; border-radius: 6px; font-size: 12px; font-weight: 500; }
-.btn:hover:not(:disabled), .repo:hover, .branch:hover, .statusline button:hover { color: var(--text); background: var(--hover); }
+.btn:hover:not(:disabled), .statusline button:hover { color: var(--text); background: var(--hover); }
 .btn.square { width: 30px; padding: 0; color: var(--faded); }
 .btn.active, .btn.active:hover:not(:disabled) { color: var(--accent); background: var(--accent-bg); }
 .btn.outlined { border: 1px solid var(--border); background: var(--bg); }
@@ -100,26 +100,12 @@ svg.i { width: 17px; height: 17px; flex: none; fill: none; stroke: currentColor;
 .link:hover { text-decoration: underline; }
 .link .i, .btn:not(.square) .i { width: 15px; height: 15px; }
 
-/* 横向导航。仓库名和分支在空间不足时优先截断。 */
-header { height: 59px; flex: none; padding: 0 16px 0 19px; display: flex; align-items: center; border-bottom: 1px solid var(--line); gap: 20px; }
+/* 项目标识和欢迎页工具。 */
 .brand { white-space: nowrap; gap: 9px; font-size: 17px; letter-spacing: -.3px; }
 .brand .logo { width: 31px; height: 31px; }
 .brand strong { font-weight: 700; }
 .brand span { color: var(--accent); }
-.repo-tools { gap: 1px; min-width: 0; border-left: 1px solid var(--line); padding-left: 12px; height: 26px; }
-.repo, .branch { display: flex; align-items: center; gap: 7px; border-radius: 6px; height: 34px; padding: 0 8px; min-width: 0; }
-.repo { max-width: min(232px, 19vw); }
-.repo > .i { color: var(--faded); }
-.repo > .i:last-child { width: 14px; }
-.branch { color: var(--faded); max-width: min(200px, 14vw); }
-.branch .i { width: 16px; color: var(--accent); }
-header nav { display: flex; height: 100%; align-items: stretch; gap: 7px; flex: none; margin-left: clamp(3px, 3vw, 55px); }
-.tab { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; padding: 0 14px; color: var(--faded); white-space: nowrap; font-weight: 500; }
-.tab:hover { color: var(--text); background: var(--panel); }
-.tab.active { color: var(--accent); font-weight: 600; }
-.tab.active::after { content: ''; height: 3px; border-radius: 2px 2px 0 0; background: var(--accent); position: absolute; bottom: -1px; left: 9px; right: 9px; }
 .qty { display: inline-flex; align-items: center; justify-content: center; min-width: 20px; padding: 0 6px; height: 19px; font: 600 11px/1 var(--ui); background: var(--soft); color: var(--faded); border-radius: 6px; font-variant-numeric: tabular-nums; }
-.tab.active .qty { color: var(--accent); background: var(--accent-bg); }
 header .tools { gap: 6px; }
 header .tools .i { width: 18px; height: 18px; }
 header .tools .square { width: 32px; height: 32px; }
@@ -196,32 +182,18 @@ footer { display: flex; align-items: center; justify-content: space-between; bor
 .statusline button { display: flex; align-items: center; gap: 6px; border-radius: 4px; padding: 2px 4px; font-family: var(--mono); }
 .track { color: var(--light); }
 .review-progress { flex: none; gap: 12px; }
-.review-progress .btn { color: var(--accent); height: 26px; }
-.review-progress progress { height: 5px; width: 80px; appearance: none; }
-progress::-webkit-progress-bar { background: var(--line); border-radius: 5px; overflow: hidden; }
-progress::-webkit-progress-value { background: var(--accent); border-radius: 5px; }
 @media (max-width: 1150px) {
-  header { gap: 11px; padding: 0 10px; }
-  header nav { margin-left: 0; gap: 1px; }
-  .tab { padding: 0 8px; gap: 5px; }
-  .repo-tools { padding-left: 4px; }
-  .repo, .branch { gap: 4px; padding: 0 4px; }
-  header .tools { gap: 1px; }
   #sidebar { width: min(var(--sidebar), 33vw); }
   [data-page=history] .finder input { font-size: 11.5px; }
   .row { padding-right: 5px; }
   .finder { margin-inline: 8px; }
 }
 @media (max-width: 910px) {
-  header .brand strong, header .tab .i, .track { display: none; }
-  header .repo-tools { border: 0; padding-left: 0; }
-  .tab { padding: 0 5px; }
-  .tab .qty { font-size: 10px; min-width: 17px; }
+  .track { display: none; }
   .section-title { padding-left: 9px; }
   .section-title .check { margin-left: 22px; }
 }
 @media (max-height: 680px) {
-  header { height: 49px; }
   #composer { padding: 8px 12px; }
   #message { height: 55px; }
   .section-title { height: 40px; }

@@ -1,0 +1,256 @@
+/* DiffPine · 雾蓝侧栏。光照留在导航层，代码与状态色使用各自的不透明底色。@author liy */
+:root {
+  --sky: linear-gradient(168deg,#edf3f6,#d7e3eb 55%,#bfcfd9);
+  --sun: linear-gradient(165deg,#ff854e,#ffb285);
+  --mist: linear-gradient(175deg,#ffffff9e,#f5fbff73 57%,#edf4ff99);
+  --rim: #ffffffc9;
+  --float: 0 18px 35px -14px #344f6952,0 4px 9px -4px #25456314;
+  --pill: #ffffffd9;
+  --lift: 0 4px 9px -3px #29446027,0 1px 2px #1731510b,inset 0 1px 0 #ffffff7d;
+  --text: #152638; --body: #2a3e51; --faded: #576c7d; --light: #718393;
+  --line: #243e5619; --border: #263d5426; --soft: #e9eff4; --panel: #f4f8fb;
+  --glass: #f5f9fdf5; --hover: #3554790d; --side: #eff5f9;
+  --sea: #aec8da; --depth: #80a3bb;
+  --ease: cubic-bezier(.2,.78,.22,1);
+}
+:root:not([data-accent=teal],[data-accent=violet]) {
+  --brand: #25496a; --accent: #225c8f; --accent-hover: #133c63; --accent-bg: #dcebf8;
+}
+:root[data-theme=dark] {
+  --sky: linear-gradient(158deg,#2d4054,#1d2d3d 53%,#101a27);
+  --sun: linear-gradient(155deg,#ff8e56,#d55b44);
+  --mist: linear-gradient(172deg,#2c4056a8,#142535ac 58%,#1d3044cc);
+  --rim: #ffffff29; --pill: #f1f8ff22;
+  --lift: 0 4px 10px #0916252b,inset 0 1px 0 #ffffff1c;
+  --float: 0 18px 37px -10px #050b165e;
+  --text: #f2f7ff; --body: #dce6f2; --light: #92a7bc; --faded: #aec0d1;
+  --bg: #16212f; --side: #1b2b3b; --panel: #1e3041; --soft: #2a3b4d;
+  --line: #a5bcd420; --border: #a8c0db38; --glass: #1c2d3ef5;
+  --sea: #395773; --depth: #28425f; --button: #293e52; --raised: #364c60;
+}
+:root[data-theme=dark]:not([data-accent=teal],[data-accent=violet]) { --accent: #92caff; --accent-bg: #283f58; --brand: #326ba1; }
+body {
+  --inset: clamp(10px,1.35vw,24px);
+  --gap: clamp(13px,1.55vw,28px);
+  --full: clamp(226px,18.3vw,282px);
+  --width: var(--full);
+  --step: clamp(32px,5.28vh,48px);
+  --pad: clamp(5px,1.5vh,16px);
+  --curve: clamp(20px,2.1vw,32px);
+  background: var(--sky); flex-direction: row; gap: var(--gap); padding: var(--inset);
+}
+@media (max-width:1160px) { body { --width: 70px; } }
+body[data-dock=wide] { --width: var(--full); }
+body[data-dock=rail] { --width: 70px; }
+.sun {
+  width: clamp(232px,38vh,375px); aspect-ratio: 1; position: fixed; border-radius: 50%;
+  top: 45%; left: calc(var(--inset) + var(--width) + var(--gap) / 2 + clamp(34px,7vh,72px));
+  transform: translate(-50%,-50%); pointer-events: none; background: var(--sun);
+  transition: left .46s var(--ease);
+}
+.desk { flex: 1; display: flex; flex-direction: column; min-width: 0; position: relative; }
+body:not([data-page=welcome]) .desk {
+  border-radius: calc(var(--curve) - 5px); border: 1px solid var(--rim);
+  overflow: hidden; box-shadow: var(--float); background: color-mix(in srgb,var(--side) 86%,transparent);
+  backdrop-filter: blur(36px);
+}
+#dock {
+  container: dock / inline-size; flex: none;
+  width: var(--width); height: auto; display: flex; flex-direction: column; align-items: stretch;
+  gap: 0; position: relative; z-index: 6; border-radius: var(--curve); padding: 0;
+  background: var(--mist); border: 1px solid var(--rim); box-shadow: var(--float);
+  backdrop-filter: blur(22px);
+}
+#header { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+#dock hr { width: calc(100% - 40px); margin: var(--pad) auto; border: 0; border-top: 1px solid color-mix(in srgb,var(--text) 11%,transparent); }
+#dock .dock-item {
+  display: flex; align-items: center; gap: 0; justify-content: flex-start;
+  flex: none; width: calc(100% - 24px); max-width: none; margin: 0 12px;
+  height: var(--step); padding: 0 12px 0 0; border-radius: 16px; position: relative;
+  font-size: 14px; font-weight: 500; color: var(--text); white-space: nowrap;
+  transition: background .2s,box-shadow .2s;
+}
+#dock .dock-item > .i, #dock .identity i {
+  width: 46px; height: 19px; flex: none; display: grid; place-items: center;
+  color: inherit; stroke-width: 1.65;
+}
+#dock :is(.dock-item>span,.identity div,.dock-toggle strong) { overflow: hidden; text-overflow: ellipsis; }
+#dock .dock-item em { margin-left: auto; font: 500 13px var(--ui); font-variant-numeric: tabular-nums; color: inherit; background: transparent; padding: 0; }
+#dock button.dock-item:hover:enabled { background: var(--pill); box-shadow: var(--lift); }
+#dock button.dock-item:active:enabled { box-shadow: none; }
+#dock .dock-toggle { margin-block: var(--pad); padding: 0; }
+#dock .dock-toggle .brand { margin-left: 10px; gap: 11px; margin-right: auto; color: inherit; }
+#dock .dock-toggle strong { display: block; font-size: 19px; font-weight: 600; letter-spacing: -.7px; }
+#dock .dock-toggle .logo { width: 27px; height: 27px; }
+#dock .dock-toggle::after { content: "收起导航栏"; }
+#dock .dock-toggle:focus-visible::after { opacity: 1; }
+#dock .dock-toggle .i { height: 21px; }
+#dock :is(.dock-item>span,.dock-item>em,.identity div,.identity>.i,.dock-heading) {
+  opacity: clamp(0,(100cqw - 125px) / 90px,1);
+}
+#dock .dock-heading { display: flex; justify-content: space-between; align-items: center; margin: 0 15px 3px 24px; font-size: 12px; color: var(--faded); }
+#dock .dock-heading button { width: 29px; height: 27px; margin: 0; padding: 0; color: inherit; }
+#dock .dock-heading .i { width: 29px; height: 18px; }
+#dock .dock-heading button span { display: none; }
+#dock .dock-heading button .i { transition: transform .3s var(--ease); }
+#dock .dock-heading button:hover .i { transform: rotate(90deg); }
+#dock [data-action=refresh]:hover .i { transform: rotate(180deg); transition: transform .5s var(--ease); }
+#dock [data-action=pull]:hover .i { transform: translateY(2px); }
+#dock [data-action=push]:hover .i { transform: translateY(-2px); }
+#dock .sync-button .i { transition: transform .26s var(--ease); }
+#dock .identity { height: calc(var(--step) + 12px); }
+#dock .identity i {
+  width: 34px; height: 34px; margin: 0 9px 0 6px; border-radius: 50%;
+  position: relative;
+}
+#dock .identity i::before {
+  content: ""; position: absolute; inset: 0; border-radius: 50%;
+  background: conic-gradient(currentColor 0 var(--arc,71%),#8095a33a 0);
+  transition: transform .45s var(--ease);
+  mask: radial-gradient(closest-side,transparent 86%,black 90%);
+}
+#dock .identity:hover i::before { transform: rotate(48deg); }
+#dock .branch i { --arc: 32%; }
+#dock .identity i .i { width: 16px; height: 16px; stroke-width: 1.6; color: inherit; }
+#dock .identity span { display: block; overflow: hidden; text-overflow: ellipsis; color: inherit; font-weight: 600; }
+#dock .identity small { display: block; font-size: 11.5px; }
+#dock .identity > .i { width: 15px; height: 15px; margin-left: auto; }
+#dock .merge-link { color: var(--accent); background: var(--accent-bg); }
+#dock [data-action=settings] { margin-top: auto; }
+
+/* 保留滑块的动画状态，MoonBit 重绘导航文字时也能平滑移动。 */
+@property --slot { syntax: "<number>"; inherits: true; initial-value: 0; }
+#dock { transition: width .42s var(--ease), --slot .36s var(--ease); }
+[data-page=index] #dock { --slot: 1; }
+[data-page=history] #dock { --slot: 2; }
+#dock nav { display: flex; flex: none; background: transparent; margin: 0; padding: 0; flex-direction: column; gap: 0; height: auto; width: 100%; position: relative; }
+#dock nav::before {
+  content: ""; position: absolute; inset: 1px 12px auto; border-radius: 16px;
+  height: calc(var(--step) - 2px); transform: translateY(calc(var(--slot) * var(--step)));
+  background: var(--pill); box-shadow: var(--lift); pointer-events: none;
+}
+#dock nav .tab.active { background: none; box-shadow: none; font-weight: 600; }
+#dock nav .tab:not(.active):hover:enabled { background: var(--hover); box-shadow: none; }
+#dock [data-tip]::after {
+  content: attr(data-tip); display: block; z-index: 3; pointer-events: none;
+  position: absolute; left: calc(100% + 14px); top: 50%; bottom: auto; right: auto;
+  font: 12.5px/1.5 var(--ui); color: #f9fdff; padding: 8px 13px; background: #152435;
+  width: max-content; max-width: 40vw; white-space: normal; overflow-wrap: anywhere; height: auto;
+  box-shadow: 0 5px 14px #1324371c; border-radius: 13px; opacity: 0;
+  transform: translate(-4px,-50%); transition: opacity .13s,transform .16s;
+}
+#dock :is(.identity,.dock-heading button,.sync-button):is(:hover,:focus-visible)::after {
+  opacity: 1; transition-delay: .48s; transform: translate(0,-50%);
+}
+@container dock (max-width:115px) {
+  #dock .dock-item { width: 46px; padding: 0; margin-inline: auto; }
+  #dock :is(.dock-item>span,.dock-item>em,.identity div,.identity>.i,.dock-toggle strong,.dock-heading) { display: none; }
+  #dock .dock-toggle::after { content: "展开导航栏"; }
+  #dock .dock-toggle .brand { display:none; }
+  #dock #header { padding-top: 15px; }
+  #dock [data-tip]:is(:hover,:focus-visible)::after { opacity: 1; transition-delay: .08s; transform: translate(0,-50%); }
+}
+
+/* 水位按已读比例上升，移动两段首尾相接的同形曲线，只动画变换。 */
+#dock .review-progress {
+  display: flex; margin-top: var(--pad); height: clamp(58px,10.5vh,106px);
+  position: relative; border-radius: 0 0 var(--curve) var(--curve); align-items: flex-end;
+}
+.water {
+  position: absolute; inset: 0; border-radius: inherit; overflow: hidden;
+  pointer-events: none; --rise: calc(var(--reviewed,0%) * .21);
+}
+.water::before, .water svg {
+  position: absolute; left: 0; top: calc(24% - var(--rise)); transition: top .76s var(--ease);
+}
+.water::before {
+  content: ""; width: 100%; height: 100%; margin-top: 23px;
+  background: linear-gradient(var(--sea),var(--depth) 65%);
+}
+.water svg {
+  width: 200%; height: 25px; stroke: #ffffffeb; stroke-width: 1.2;
+  fill: var(--sea); animation: ripples 9s linear infinite; stroke-dasharray: 610 2000;
+}
+@keyframes ripples { to { transform: translateX(-50%); } }
+#dock .review-progress:hover .water { --rise: 27%; }
+#dock #tide-label { height: 62%; font-size: 13px; z-index: 2; }
+#dock #tide-label em { font-weight: 600; }
+#dock .review-progress::before {
+  content: ""; position: absolute; z-index: 1; pointer-events: none;
+  inset: 0; border-radius: inherit; background: linear-gradient(90deg,#21374f24,transparent 30% 70%,#21374f24);
+  mask: linear-gradient(transparent 40%,black);
+}
+
+
+/* 窄窗口展开侧栏时把历史和文件树上下排列，右侧保留完整代码列。 */
+body:not([data-page=welcome]) .desk { container: workspace / inline-size; }
+@container workspace (max-width:755px) {
+  [data-page=history] main {
+    display: grid; grid-template-columns: clamp(220px,var(--history-width,245px),41%) 0 minmax(0,1fr);
+    grid-template-rows: minmax(0,43%) minmax(0,57%);
+  }
+  [data-page=history] main #history, [data-page=history] main #sidebar { width: 100%; max-width: none; grid-column: 1; }
+  [data-page=history] main #history { border-bottom: 1px solid var(--border); }
+  [data-page=history] #grip { grid-area: 1 / 2 / 3 / 3; }
+  [data-page=history] #review { grid-area: 1 / 3 / 3 / 4; }
+}
+@container workspace (max-width:870px) {
+  [data-page=history] .section-title { padding-inline: 9px; gap: 4px; }
+  [data-page=history] .section-title b { white-space: nowrap; font-size: 12px; }
+}
+/* 文件树、历史列表与底部操作区。 */
+#sidebar, #history { background: transparent; }
+#sidebar { max-width: max(220px,100% - 420px); }
+[data-page=history] #history { width: clamp(185px,22%,310px); }
+[data-page=history] #sidebar { max-width: max(190px,78% - 375px); }
+#composer { background: color-mix(in srgb,var(--side) 63%,transparent); }
+#message, .finder input, .finder select, .btn.outlined { border-radius: 11px; }
+#message, .finder input { background: var(--pill); border-color: var(--line); }
+.row, .log-item, .commit-pair .btn { border-radius: 11px; }
+.row.active, .log-item.active { background: var(--pill); box-shadow: var(--lift); }
+.row, .log-item, .recent { transition: background .14s,box-shadow .16s; }
+.row.active .file-name { font-weight: 600; color: var(--accent); }
+.directory .file-name > .i { color: var(--faded); fill: #6e9eb51f; }
+.file-toolbar, .revision-info { background: linear-gradient(165deg,var(--bg),var(--panel)); }
+.section-title, .file-toolbar { min-height: 53px; }
+footer#footer { background: color-mix(in srgb,var(--panel) 72%,transparent); min-height: 36px; }
+#footer > button { color: var(--accent); }
+dialog { border-radius: 21px; }
+#tree-menu { border-radius: 15px; }
+
+/* 欢迎页借用同一束光，不显示尚未打开的仓库操作。 */
+[data-page=welcome] { flex-direction: column; gap: 0; }
+[data-page=welcome] .sun { left: calc(50% + min(40vw,390px)); top: 44%; width: min(53vh,460px); transform: translate(-50%,-50%); }
+[data-page=welcome] #dock { width: 100%; border: none; box-shadow: none; backdrop-filter: none; background: transparent; }
+[data-page=welcome] #header { flex-direction: row; align-items: center; }
+[data-page=welcome] #dock :is(.dock-toggle,.review-progress) { display: none; }
+#welcome, #welcome .intro { background: transparent; }
+#welcome .welcome { background: var(--mist); backdrop-filter: blur(24px); border: 1px solid var(--rim); border-radius: var(--curve); box-shadow: var(--float); }
+#welcome .recents { background: color-mix(in srgb,var(--panel) 24%,transparent); border-radius: 0 var(--curve) var(--curve) 0; }
+#welcome .recent:hover { background: var(--pill); box-shadow: var(--lift); border-radius: 15px; }
+#welcome .intro { background: color-mix(in srgb,var(--panel) 23%,transparent); border-radius: var(--curve) 0 0 var(--curve); }
+#welcome .intro .btn.broad { border-radius: 13px; }
+#welcome .intro .btn.broad + .btn { margin-top: 10px; }
+.horizon { display: none; }
+[data-page=welcome] .horizon { display: block; position: fixed; inset: auto 0 0; height: 13vh; pointer-events: none; }
+.horizon svg { display: block; width: 200%; height: 52px; fill: var(--sea); stroke: var(--rim); stroke-width: .8; stroke-dasharray: 610 2000; animation: ripples 32s linear infinite; }
+.horizon::after { content: ""; position: absolute; inset: 50px 0 0; background: linear-gradient(var(--sea),var(--depth)); }
+@media (max-height:700px) {
+  body { --inset: 8px; --step: clamp(26px,5.2vh,33px); --pad: 5px; }
+  #dock .identity { height: calc(var(--step) + 9px); }
+  #dock .identity small { display: none; }
+  #dock .identity i { transform: scale(.86); }
+  #dock .dock-heading { margin-bottom: 0; }
+  #dock .review-progress { height: 52px; }
+  #dock #tide-label { height: 60%; }
+  #dock .dock-item { font-size: 13px; }
+  .section-title,.file-toolbar { min-height: 42px; }
+}
+@media (max-height:510px) {
+  #header { overflow-y: auto; overflow-x: hidden; }
+  #header [data-tip]::after { position: fixed; left: calc(100% + 6px); top: 50%; }
+  #dock .review-progress { height: 46px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #dock, #dock *, #dock ::before, #dock ::after, .sun, .horizon svg, .row, .log-item, .recent { transition: none !important; animation: none !important; }
+}

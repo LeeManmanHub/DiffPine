@@ -190,6 +190,7 @@ fn main {
     note(if message == "" { "界面加载失败" } else { message }, true)
   })
   diff.observer = Some(@dom.resize(schedule))
+  body().put_data("dock", load("dock"))
   bind_events()
   bind_grip()
 }

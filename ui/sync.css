@@ -1,10 +1,4 @@
 /* 日常同步入口、分支选择器和操作预览。@author liy */
-header .branch .i:last-child { width: 13px; color: var(--faded); }
-header .branch span { color: var(--body); }
-header .sync-tools { display: flex; align-items: center; height: 24px; flex: none; gap: 2px; padding-right: 9px; margin-right: 4px; border-right: 1px solid var(--line); }
-header .tools .sync-button { gap: 5px; padding: 0 9px; height: 32px; font-size: 13px; }
-header .tools .sync-button .i { width: 16px; height: 16px; color: var(--accent); }
-.sync-button em { font: 600 11px/18px var(--ui); color: var(--accent); background: var(--accent-bg); padding-inline: 5px; min-width: 18px; border-radius: 6px; }
 dialog[data-mode=progress] .modal-head .btn { display: none; }
 dialog[data-mode=branches], dialog[data-mode=plan] { width: min(620px,90vw); }
 dialog[data-mode=branches] .modal-body { display: flex; flex-direction: column; gap: 13px; padding: 16px 21px 12px; }
@@ -85,24 +79,6 @@ dialog[data-mode=plan-review] .modal-foot small { margin-right: auto; }
   .commit-caption { padding-block: 8px; }
 }
 .plan-entry b { font-size: 13px; font-weight: 500; }
-@media (max-width: 1280px) {
-  header .sync-tools { padding-right: 4px; margin-right: 2px; }
-  header .tools .sync-button { padding-inline: 6px; }
-  header:has(.sync-tools) nav { margin-left: 0; }
-}
-@media (max-width: 1100px) {
-  header .sync-tools + [data-action=open], header:has(.sync-tools) .brand strong { display: none; }
-  header:has(.sync-tools) .repo-tools { border-left: 0; padding-left: 0; }
-  header .sync-tools { gap: 0; }
-}
-@media (max-width: 960px) {
-  header:has(.sync-tools) nav .tab .i { display: none; }
-  header .tools .sync-button { gap: 4px; padding-inline: 5px; font-size: 12px; }
-}
-@media (max-width: 825px) {
-  header:has(.sync-tools) .brand, header .repo-tools .i:last-child, header .tools .sync-button .i { display: none; }
-  header:has(.sync-tools) { gap: 5px; }
-}
 @media (max-height: 620px) {
   dialog[data-mode=branches], dialog[data-mode=plan], dialog[data-mode=sync] { max-height: 94vh; }
   #dialog .modal-foot, #dialog .modal-head { padding-block: 10px; }

@@ -11,6 +11,7 @@
   <script defer src="./bridge.js"></script>
   <link rel="stylesheet" href="./mac.css">
   <link rel="stylesheet" href="./merge.css">
+  <link rel="stylesheet" href="./tide.css">
   <script defer src="./merge.js"></script>
   <script defer src="./app.js"></script>
 </head>
@@ -62,8 +63,32 @@
     <symbol id="i-wrap" viewBox="0 0 24 24"><path d="M3 6h17M3 12h14a3 3 0 1 1 0 6h-5m3-3-3 3 3 3M3 18h4"/></symbol>
     <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3 2 21h20ZM12 10v4m0 3v.2"/></symbol>
     <symbol id="i-clean" viewBox="0 0 24 24"><path d="M3 7V5h7l2 2h9v13H3Zm5 6 3 3 5-6"/></symbol>
+    <symbol id="i-panel" viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="16" rx="2"/><path d="M9 4v16"/></symbol>
+    <symbol id="i-archive" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8M10 12h4"/></symbol>
+    <symbol id="i-waves" viewBox="0 0 24 24"><path d="M3 7q4-3 9 0t9 0M3 12q4-3 9 0t9 0M3 17q4-3 9 0t9 0"/></symbol>
   </svg>
-  <header id="header"></header>
+  <div class="sun" aria-hidden="true"></div>
+  <div class="horizon" aria-hidden="true"><svg viewBox="0 0 600 32" preserveAspectRatio="none">
+    <path d="M0 14Q75 1 150 14T300 14T450 14T600 14V36H0Z"/>
+  </svg></div>
+  <header id="dock">
+    <button class="dock-item dock-toggle" data-action="toggle-dock" data-tip="展开导航栏" aria-label="切换导航栏宽度">
+      <span class="brand"><img class="logo" src="./diffpine.svg" alt=""><strong>DiffPine</strong></span><svg class="i" aria-hidden="true"><use href="#i-panel"/></svg>
+    </button>
+    <div id="header"></div>
+    <div class="review-progress">
+      <div class="water" aria-hidden="true">
+        <svg viewBox="0 0 600 32" preserveAspectRatio="none">
+          <path d="M0 14Q75 1 150 14T300 14T450 14T600 14V40H0Z"/>
+        </svg>
+      </div>
+      <div class="dock-item" tabindex="0" id="tide-label">
+        <svg class="i" aria-hidden="true"><use href="#i-waves"/></svg>
+        <span>已审阅</span><em id="review-count"></em>
+      </div>
+    </div>
+  </header>
+  <div class="desk">
   <main>
     <div id="welcome"><p class="loading">正在启动 DiffPine…</p></div>
     <aside id="history"></aside>
@@ -72,6 +97,7 @@
     <section id="review"></section>
   </main>
   <footer id="footer"></footer>
+  </div>
   <div id="tree-menu" role="group" aria-label="路径操作" hidden></div>
   <dialog id="dialog" aria-label="操作窗口"></dialog>
   <div id="toast" role="status" aria-live="polite" hidden></div>

@@ -21,7 +21,7 @@ $version = '1.0.3537.50'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $target = Join-Path $root 'release/DiffPine'
 # 旧版正在使用时，可选择在独立目录生成完整的新版本。
-if ($SideBySide) { $target = Join-Path $root 'release/0.6.4/DiffPine' }
+if ($SideBySide) { $target = Join-Path $root 'release/0.7.0/DiffPine' }
 if ($Preview) {
     if ($GuiTest -or $Zip) { throw '独立验证构建不用于桌面测试或正式发布。' }
     $target = Join-Path $root '.qa/preview/DiffPine'
@@ -104,14 +104,14 @@ try {
     Copy-Item -LiteralPath "$root/editor/dist/merge.js" -Destination "$target/ui/merge.js" -Force
     Copy-Item -LiteralPath "$root/editor/dist/Editor-LICENSES.txt" -Destination $target -Force
     Copy-Item -LiteralPath "$root/_build/js/release/build/webview/webview.js" -Destination "$target/ui/bridge.js" -Force
-    foreach ($file in @('index.html','diffpine.svg','style.css','dialogs.css','diff.css','sync.css','mac.css','merge.css')) {
+    foreach ($file in @('index.html','diffpine.svg','style.css','dialogs.css','diff.css','sync.css','mac.css','merge.css','tide.css')) {
         Copy-Item -LiteralPath "$root/ui/$file" -Destination "$target/ui/$file" -Force
     }
     Write-Output "Built $target/DiffPine.exe"
     if ($Zip) {
         $guide = "$root/docs/快速上手.md"
         if (Test-Path -LiteralPath $guide) { Copy-Item -LiteralPath $guide -Destination "$target/快速上手.md" -Force }
-        $zipPath = Join-Path $root 'release/DiffPine-0.6.4-win-x64.zip'
+        $zipPath = Join-Path $root 'release/DiffPine-0.7.0-win-x64.zip'
         Compress-Archive -LiteralPath $target -DestinationPath $zipPath -Force
         Get-FileHash -LiteralPath $zipPath -Algorithm SHA256 | Format-List Hash, Path
     }

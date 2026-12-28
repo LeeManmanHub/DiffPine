@@ -112,7 +112,13 @@ async function test() {
   check(w.document.title === 'DiffPine' && text('.brand') === 'DiffPine' &&
     get('.brand .logo').getAttribute('src') === './diffpine.svg', '标题、品牌与图标使用 DiffPine');
   check(text('[data-action="push"] em') === '1', '打开样例并显示待推送数量');
+  // 折叠导航只改变布局，不能清空编辑状态或切换分支。
   fill('message', '订单页初稿');
+  click('toggle-dock');
+  const dock = w.document.body.dataset.dock;
+  check(['rail','wide'].includes(dock) && w.localStorage.getItem('zhilan:dock') === dock, '在本机记住侧栏宽度模式');
+  click('toggle-dock');
+  check(w.document.body.dataset.dock !== dock && branch() === original && get('#message').value === '订单页初稿', '连续切换导航保留分支与提交草稿');
   await dialog('push', 'sync');
   await dialog('sync-inspect', 'plan');
   check(text('.plan-head').includes('待推送提交1') && remoteHead(original) !== local, '推送预览未提前写入');

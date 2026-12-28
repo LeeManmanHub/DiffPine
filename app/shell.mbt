@@ -1,87 +1,5 @@
 ///|
-/// 主导航、仓库入口以及提交区。@author liy
-fn tab_button(
-  name : String,
-  glyph : String,
-  title : String,
-  count : Int32,
-) -> String {
-  let amount = if count < 0 { "" } else { "<span class='qty'>\{count}</span>" }
-  "<button class='tab\{active(app.tab == name)}' \{action("tab",name)}>\{icon(glyph)}\{title}\{amount}</button>"
-}
-
-///|
-/// 显示最近一次获取的上游差异。真正的同步范围由预览重新核对。
-fn sync_tool(key : String, label : String, direction : String) -> String {
-  let n = tracking_count(app.repo.tracking, direction)
-  let count = if n > 0 { "<em>\{n}</em>" } else { "" }
-  let tip = if read_only() {
-    "当前仓库处于只读状态"
-  } else {
-    label + " · " + tracking_label(app.repo.tracking) + "（本地记录）"
-  }
-  "<button class='btn sync-button' data-action='\{key}' title='\{h(tip)}'\{disabled(read_only())}>\{icon(key)}<span>\{label}</span>\{count}</button>"
-}
-
-///|
-fn render_header() -> Unit {
-  let out = StringBuilder()
-  out.write_string(logo())
-  if app.repo.root != "" {
-    out.write_string(
-      "<div class='repo-tools'><button class='repo' data-action='open' title='\{h(app.repo.root)}'>\{icon("folder")}<b>\{h(app.repo.name)}</b>\{icon("down")}</button>",
-    )
-    out.write_string(
-      "<button class='branch' data-action='branches' title='切换分支  \{shortcut("branches")}  ·  \{h(app.repo.branch)}'>\{icon("branch")}<span>\{h(app.repo.branch)}</span>\{icon("down")}</button></div><nav>",
-    )
-    out.write_string(
-      tab_button("work", "tree", "工作区", work.groups.changes.length()),
-    )
-    out.write_string(
-      tab_button("index", "box", "提交预览", selected_files().length()),
-    )
-    out.write_string(tab_button("history", "history", "提交历史", -1))
-    out.write_string("</nav>")
-  }
-  out.write_string("<div class='tools end'>")
-  if app.repo.root != "" {
-    out.write_string("<div class='sync-tools'>")
-    if merging() {
-      out.write_string(
-        button(
-          "conflicts",
-          "merge",
-          merge_status(),
-          "查看冲突文件和完成进度",
-          cls="active",
-        ),
-      )
-    } else {
-      out.write_string(sync_tool("pull", "拉取", "behind"))
-      out.write_string(sync_tool("push", "推送", "ahead"))
-    }
-    out.write_string("</div>")
-  }
-  out.write_string(
-    button("open", "open", "", "打开仓库  \{shortcut("open")}"),
-  )
-  if app.repo.root != "" {
-    out.write_string(
-      button("refresh", "refresh", "", "刷新仓库  \{shortcut("refresh")}"),
-    )
-    out.write_string(
-      button("shelves", "box", "", "临时保存与恢复  Stash"),
-    )
-    out.write_string(button("records", "recover", "", "恢复记录"))
-  }
-  out.write_string(
-    button("settings", "settings", "", "显示设置与快捷键"),
-  )
-  out.write_string("</div>")
-  put("header", out.to_string())
-}
-
-///|
+/// 仓库入口与提交区。@author liy
 fn recent_html() -> String {
   let out = StringBuilder()
   if app.recent.is_empty() {
@@ -192,9 +110,10 @@ fn render_footer() -> Unit {
   out.write_string(
     "<div class='statusline'><span class='led\{active(read_only())}'></span>\{h(note)}<span class='sep'></span><button data-action='copy-head' title='复制 HEAD 提交编号'>\{icon("commit")}\{head}</button><span class='track'>\{h(tracking_label(app.repo.tracking))}</span></div>",
   )
-  out.write_string(
-    "<div class='review-progress'><span>已审阅 \{seen} / \{total}</span><progress value='\{seen}' max='\{if total == 0 { 1 } else { total }}'></progress>",
-  )
+  // 进度与水面共用当前审阅范围，保留水面节点，避免切换文件时重启动画。
+  let percent = if total > 0 { (seen * 100 / total).min(100) } else { 0 }
+  effect("tide", percent.to_string())
+  put("review-count", "\{seen} / \{total}")
   out.write_string(
     button(
       "next-unseen",
@@ -204,6 +123,5 @@ fn render_footer() -> Unit {
       off=seen >= total,
     ),
   )
-  out.write_string("</div>")
   put("footer", out.to_string())
 }

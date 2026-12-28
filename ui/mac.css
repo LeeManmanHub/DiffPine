@@ -25,24 +25,13 @@
 :root[data-accent=violet][data-theme=dark] { --accent: #c5a2ff; --accent-bg: #412e65; }
 
 body { text-rendering: optimizeLegibility; }
-header { background: linear-gradient(to bottom,var(--glass),var(--panel)); gap: clamp(6px,1.4vw,24px); }
-header .repo-tools { border-left: 0; padding-left: 0; }
-header .repo .i:first-child, .directory .file-name > .i { color: #3398eb; fill: #53b6fb30; }
 header .brand { letter-spacing: -.55px; }
 .brand span { color: #08785d; }
 :root[data-theme=dark] .brand span { color: #72edc2; }
-header .repo, header .branch { border-radius: 7px; }
-header nav, .segments { background: color-mix(in srgb,var(--text) 7%,var(--panel)); border-radius: 9px; }
-header nav { align-self: center; gap: 2px; padding: 3px; height: 35px; margin: 0 auto; }
-header nav .tab { border-radius: 7px; color: var(--body); }
-.tab.active::after { display: none; }
-header nav .tab.active, .segments .btn.active, .segments .btn.active:hover:not(:disabled) {
+.segments { background: color-mix(in srgb,var(--text) 7%,var(--panel)); border-radius: 9px; }
+.segments .btn.active, .segments .btn.active:hover:not(:disabled) {
   background: var(--raised); color: var(--text); box-shadow: var(--soft-shadow);
 }
-.tab.active .i { color: var(--accent); }
-.tab .qty { font-weight: 600; border-radius: 10px; background: var(--hover); color: var(--faded); }
-header .tools.end { margin-left: 0; }
-[data-page=welcome] header .tools.end { margin-left: auto; }
 .btn, .segments .btn { border-radius: 7px; }
 .btn.outlined { background: var(--button); border-color: color-mix(in srgb,var(--text) 14%,transparent); box-shadow: 0 1px 2px #0000000b; }
 .btn.primary {
@@ -75,15 +64,6 @@ dialog::backdrop { background: #11112242; backdrop-filter: blur(2px); }
 .branch-choice > .btn { height: 27px; color: var(--accent); flex: none; }
 #welcome { background: linear-gradient(125deg,var(--side),var(--panel) 55%,var(--soft)); }
 .welcome .intro { background: linear-gradient(145deg,color-mix(in srgb,var(--accent) 5%,var(--panel)),var(--side)); border-radius: 15px 0 0 15px; }
-@media (max-width:1060px) {
-  header nav .tab { padding-inline: 7px; }
-  header .brand strong { display: none; }
-  header .repo-tools { gap: 0; }
-}
-@media (max-width:888px) {
-  header nav .tab { padding-inline: 5px; }
-  header { padding-inline: 9px; }
-}
 
 /* 连续阅读、行选择与本地仓库操作。@author liy */
 .intro .mark img { display:block; width:52px; height:52px }
@@ -129,7 +109,6 @@ dialog::backdrop { background: #11112242; backdrop-filter: blur(2px); }
 .feed .code-line { min-width:0 }
 .feed .empty { margin:0 auto; padding:10px }
 .feed .code-line code { overflow-wrap:anywhere; min-width:0 }
-@media(max-width:1160px){ header .tools { gap:1px } header .tools .square { width:28px } header .tab { padding-inline:9px } }
 
 /* 增量审阅、工作区检查点与合并复查。@author liy */
 .review-bar { display:flex; align-items:center; justify-content:space-between; margin:0 10px 6px; padding:3px; background:var(--hover); border-radius:9px; gap:1px }
@@ -137,7 +116,7 @@ dialog::backdrop { background: #11112242; backdrop-filter: blur(2px); }
 .review-bar .btn:hover,.review-bar .btn.active,.review-bar .btn:first-child { color:var(--accent); background:var(--bg); box-shadow:0 1px 3px #0001; border-radius:7px }
 .review-bar .i { width:14px; height:14px }
 .folder-progress { font-variant-numeric:tabular-nums; font-size:11px }
-.folder-progress.active,.hunk .block-mark.active { color:var(--brand); font-weight:600 }
+.folder-progress.active,.hunk .block-mark.active { color:var(--accent); font-weight:600 }
 .hunk .block-mark { flex:none }
 .module-title .file-name { color:var(--accent) }
 #module-rules { width:100%; min-height:175px; padding:12px; background:var(--panel); font:13px/1.8 var(--mono); border:1px solid var(--line); border-radius:9px; resize:vertical; color:var(--body) }
@@ -193,7 +172,7 @@ dialog[data-mode=point-files] .modal-body { display:flex; flex-direction:column;
 
 /* 复选框用于提交选择，Git 暂存状态和审阅状态单独显示。@author liy */
 .index-label { flex:none; color:var(--faded); font-size:11px }
-.reviewed-file { display:inline-flex; gap:4px; align-items:center; color:var(--brand); font-size:12px; white-space:nowrap }
+.reviewed-file { display:inline-flex; gap:4px; align-items:center; color:var(--accent); font-size:12px; white-space:nowrap }
 .reviewed-file .i { width:14px; height:14px }
 .file-toolbar .breadcrumb { flex:1; min-width:0 }
 .file-toolbar .tools { flex:none }
