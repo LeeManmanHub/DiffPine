@@ -1,0 +1,70 @@
+/* 空状态、欢迎页、确认与恢复记录。@author liy */
+#welcome { width: 100%; height: 100%; display: grid; place-items: center; background: var(--panel); overflow: auto; }
+.welcome { display: grid; grid-template-columns: 1fr 1fr; width: min(880px,89vw); height: min(450px,83vh); min-height: 385px; margin: 22px; border: 1px solid var(--line); border-radius: 15px; background: var(--bg); box-shadow: 0 5px 30px #172c4209; }
+.intro { display: flex; flex-direction: column; justify-content: center; align-items: flex-start; padding: clamp(24px,3.5vw,55px); }
+.mark svg { width: 53px; height: 53px; display: block; }
+.intro h1 { font-size: 24px; margin: 20px 0 8px; letter-spacing: -.5px; }
+.intro p, .subtle { color: var(--faded); font-size: 13px; line-height: 1.9; }
+.intro .btn.broad { margin: 26px 0 12px; width: 100%; font-size: 14px; height: 40px; }
+.intro .btn.broad .i { width: 18px; height: 18px; }
+.path-input { width: 100%; gap: 7px; }
+.path-input input { flex: 1; height: 35px; }
+.path-input .btn { height: 35px; font-size: 13px; }
+.recents { padding: 42px 28px 27px; min-height: 0; min-width: 0; display: flex; flex-direction: column; border-left: 1px solid var(--line); }
+.recents h3 { font-size: 15px; margin: 0 7px 16px; }
+.recents .subtle { margin: 8px; }
+.recent { display: flex; align-items: center; gap: 8px; padding: 3px 6px; border-radius: 7px; }
+.recent:hover { background: var(--panel); }
+.recent > button:first-child { flex: 1; min-width: 0; display: flex; gap: 13px; align-items: center; padding-block: 9px; }
+.recent b, .recent small, .record b, .record small, .preference small { display: block; }
+.recent b { font-size: 14px; }
+.repo-folder { flex: none; display: grid; place-items: center; color: var(--accent); width: 35px; height: 35px; background: var(--accent-bg); border-radius: 9px; }
+.recent .forget { opacity: 0; }
+.recent:hover .forget, .recent .forget:focus-visible { opacity: 1; }
+.loading, .no-results, .empty { display: flex; flex-direction: column; gap: 11px; justify-content: center; align-items: center; color: var(--faded); text-align: center; padding: 30px 14px; font-size: 12px; }
+.empty { max-width: 500px; min-width: 0; margin: auto; }
+.empty:has(+ .center) { margin-bottom: 0; padding-bottom: 19px; }
+.diff-scroll > .empty { margin-top: 10vh; }
+.empty .empty-icon { color: var(--accent); width: 50px; height: 50px; display: grid; place-items: center; background: var(--accent-bg); border-radius: 14px; margin-bottom: 4px; }
+.empty-icon .i { width: 26px; height: 26px; stroke-width: 1.55; }
+.empty strong { font-size: 16px; color: var(--text); }
+.empty p { line-height: 1.85; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; max-width: 100%; user-select: text; }
+.no-results { margin-top: 25px; }
+.loading { margin: auto; }
+.loading::before { content: ''; width: 17px; height: 17px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--accent); animation: spin .85s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+dialog { width: min(524px,85vw); margin: auto; padding: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 13px; box-shadow: var(--shadow); max-height: 86vh; overflow: hidden; }
+dialog[open] { display: flex; flex-direction: column; }
+dialog::backdrop { background: #12223351; }
+dialog[data-mode=records], dialog[data-mode=details], dialog[data-mode=confirm] { width: min(588px,87vw); }
+.modal-head, .modal-foot { display: flex; align-items: center; gap: 10px; padding: 15px 21px; flex: none; }
+.modal-head { border-bottom: 1px solid var(--line); justify-content: space-between; }
+.modal-head h2 { font-size: 16px; font-weight: 600; }
+.modal-foot { background: var(--panel); border-top: 1px solid var(--line); justify-content: flex-end; }
+.modal-foot .btn, .path-picker > .btn { height: 34px; padding-inline: 16px; font-size: 13px; }
+.modal-body { padding: 19px 23px 22px; word-break: break-word; }
+.modal-body h3 { margin: 16px 0 8px; }
+.modal-body p, .modal-body pre { line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+.modal-body p.subtle { font-size: 12px; margin-top: 10px; }
+.modal-body .target { font-family: var(--mono); background: var(--panel); border: 1px solid var(--line); padding: 12px; border-radius: 6px; margin-block: 8px 14px; }
+.path-picker { display: flex; flex-direction: column; gap: 10px; }
+.commit-list { display: flex; flex-direction: column; gap: 6px; }
+.commit-list > div { display: flex; align-items: flex-start; font-size: 12px; gap: 9px; user-select: text; }
+.commit-list em { color: var(--warning); margin-left: auto; white-space: nowrap; }
+.record, .preference { width: 100%; border-bottom: 1px solid var(--faint); padding: 12px 0; display: flex; gap: 13px; align-items: center; justify-content: space-between; }
+.record .btn { flex: none; }
+.record small, .preference small { margin-top: 4px; }
+.preference:first-child { padding-top: 0; }
+.switch { display: flex; align-items: center; border-radius: 12px; padding-inline: 3px; width: 32px; height: 19px; background: var(--border); }
+.switch::after { content: ''; background: white; width: 13px; height: 13px; border-radius: 50%; }
+.switch.active { justify-content: flex-end; background: var(--brand); }
+.shortcuts { display: grid; grid-template-columns: repeat(2,1fr); gap: 8px 30px; padding-bottom: 8px; }
+.shortcuts span { display: flex; justify-content: space-between; align-items: center; font-size: 12px; color: var(--body); }
+#toast { position: fixed; bottom: 49px; right: 22px; z-index: 50; border-radius: 8px; color: white; background: #203441; padding: 11px 17px; line-height: 1.7; box-shadow: 0 4px 16px #15243026; max-width: min(620px,83vw); max-height: 52vh; overflow: auto; user-select: text; word-break: break-word; white-space: pre-wrap; cursor: pointer; }
+#toast.error { background: #852f40; }
+#progress { display: none; position: absolute; top: 0; left: 0; width: 28%; height: 2px; background: var(--accent); z-index: 100; }
+.busy #progress { display: block; animation: wait 1s ease-in-out infinite; }
+@keyframes wait { from { transform: translateX(-110%); } to { transform: translateX(370%); } }
+body.busy { cursor: progress; }
+.busy main, .busy header, .busy footer, .busy #dialog { pointer-events: none; }
+@media (prefers-reduced-motion: reduce) { .loading::before, .busy #progress { animation: none; } }

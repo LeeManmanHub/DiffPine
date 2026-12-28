@@ -50,7 +50,7 @@ fn Change::kind(self : Change, index : Bool) -> String {
 fn parse_status(raw : String) -> Array[Change] {
   let fields = raw.split(nul).to_array()
   let files : Array[Change] = []
-  let deleted : Map[String, Int32] = {}
+  let deleted : Map[String, Int32] = Map([])
   let mut i = 0
   while i < fields.length() {
     let line = fields[i].to_owned()

@@ -1,0 +1,283 @@
+///|
+/// 文件树渲染。目录勾选、展开、选择文件是三个互相独立的操作。@author liy
+fn checkbox(state : String, path : String, dir : Bool) -> String {
+  if is_past() {
+    return ""
+  }
+  let glyph = match state {
+    "mixed" => "minus"
+    "on" => "check"
+    _ => ""
+  }
+  let checked = match state {
+    "on" => "true"
+    "mixed" => "mixed"
+    _ => "false"
+  }
+  let key = if dir { "toggle-dir" } else { "toggle-file" }
+  let tip = match state {
+    "mixed" => "部分已暂存，点击暂存其余内容"
+    "locked" => "只读"
+    _ => if state == "on" || is_index() { "取消暂存" } else { "暂存" }
+  }
+  let locked = state == "locked" || read_only()
+  "<button class='check \{state}' role='checkbox' aria-checked='\{checked}' title='\{tip}' aria-label='\{tip} \{h(path)}' \{action(key,path)}\{disabled(locked)}>\{icon(glyph)}</button>"
+}
+
+///|
+fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
+  let path = file.path
+  let label = if app.flat { path } else { filename(path) }
+  let code = file.kind(is_index() || is_past())
+  let state = if file.conflict() {
+    "locked"
+  } else if file.partial() && !is_index() {
+    "mixed"
+  } else if file.staged() {
+    "on"
+  } else {
+    "off"
+  }
+  let seen = app.seen.get_or_default(path, false)
+  let desc = if file.old == "" { path } else { file.old + " → " + path }
+  out.write_string(
+    "<div class='row file\{active(path == app.focus)}' style='--level:\{level}' title='\{h(desc)} · \{status_name(code)}'>",
+  )
+  out.write_string("<span class='space'></span>\{checkbox(state,path,false)}")
+  out.write_string(
+    "<button class='file-name' \{action("select",path)}>\{file_icon(path)}<span class='truncate'>\{h(label)}</span>",
+  )
+  if file.partial() && !is_past() {
+    out.write_string("<span class='partial'>部分</span>")
+  }
+  if seen {
+    out.write_string(
+      "<span class='seen' title='已审阅'>\{icon("check")}</span>",
+    )
+  }
+  out.write_string(badge(code))
+  out.write_string("</button></div>")
+}
+
+///|
+/// 压缩只有单个子目录的链；存在直系文件时保留该层。
+fn show_folder(out : StringBuilder, first : Folder, level : Int32) -> Unit {
+  let mut dir = first
+  let mut label = filename(dir.path)
+  if app.compact {
+    while dir.files.is_empty() && dir.dirs.length() == 1 {
+      let children = dir.dirs.values().to_array()
+      dir = children[0]
+      label += "/" + filename(dir.path)
+    }
+  }
+  let collapsed = app.folded.get_or_default(dir.path, false) && app.search == ""
+  let chevron = if collapsed { "right" } else { "down" }
+  let glyph = if collapsed { "folder" } else { "folder-open" }
+  let attr = action("fold", dir.path)
+  let name = h(dir.path)
+  out.write_string(
+    "<div class='row directory' style='--level:\{level}' title='\{name} · \{dir.seen}/\{dir.count} 已审阅'>",
+  )
+  out.write_string(
+    "<button class='space' \{attr} aria-expanded='\{!collapsed}' aria-label='展开或折叠 \{name}'>\{icon(chevron)}</button>",
+  )
+  out.write_string(checkbox(dir.check(), dir.path, true))
+  out.write_string(
+    "<button class='file-name' \{attr}><span class='dir-icon'>\{icon(glyph)}</span><span class='truncate'>\{h(label)}</span><small>\{dir.count}</small></button></div>",
+  )
+  if !collapsed {
+    show_children(out, dir, level + 1)
+  }
+}
+
+///|
+fn show_children(out : StringBuilder, dir : Folder, level : Int32) -> Unit {
+  let children = dir.dirs.values().to_array()
+  children.sort_by((a, b) => {
+    a.path.to_lower().lexical_compare(b.path.to_lower())
+  })
+  for child in children {
+    show_folder(out, child, level)
+  }
+  dir.files.sort_by((a, b) => {
+    a.path.to_lower().lexical_compare(b.path.to_lower())
+  })
+  for file in dir.files {
+    file_row(out, file, level)
+  }
+}
+
+///|
+fn filter_option(key : String, title : String) -> String {
+  let chosen = if app.filter == key { " selected" } else { "" }
+  "<option value='\{key}'\{chosen}>\{title}</option>"
+}
+
+///|
+fn render_tree() -> Unit {
+  let files = visible_files()
+  let tree = make_tree(files, app.seen)
+  let count = scope_files().length()
+  let title = if is_past() {
+    "本次变更"
+  } else if is_index() {
+    "已暂存"
+  } else {
+    "改动文件"
+  }
+  let stats = if count == tree.count {
+    "\{count}"
+  } else {
+    "\{tree.count} / \{count}"
+  }
+  let out = StringBuilder()
+  out.write_string(
+    "<div class='section-title'>\{checkbox(tree.check(),"",true)}<b>\{title}</b><span class='qty'>\{stats}</span><div class='tools end'>",
+  )
+  if !app.flat {
+    let folding = app.folded.is_empty()
+    out.write_string(
+      button(
+        "fold-all",
+        if folding {
+          "collapse"
+        } else {
+          "expand"
+        },
+        "",
+        if folding {
+          "全部折叠"
+        } else {
+          "全部展开"
+        },
+        off=app.search != "",
+      ),
+    )
+  }
+  out.write_string(
+    button(
+      "flat",
+      if app.flat {
+        "tree"
+      } else {
+        "list"
+      },
+      "",
+      if app.flat {
+        "目录树"
+      } else {
+        "切换为路径列表"
+      },
+    ),
+  )
+  out.write_string(
+    "</div></div><div class='finder'><label>\{icon("search")}<input id='filter' type='search' spellcheck='false' value='\{h(app.search)}' placeholder='筛选路径或文件名' title='搜索文件  Ctrl+P'></label>",
+  )
+  out.write_string(
+    "<select id='scope' title='筛选范围'>\{filter_option("all","全部")}\{filter_option("unseen","未审阅")}",
+  )
+  if !is_index() && !is_past() {
+    out.write_string(
+      filter_option("pending", "未暂存") +
+      filter_option("staged", "已暂存") +
+      filter_option("partial", "部分暂存") +
+      filter_option("new", "新增"),
+    )
+  }
+  out.write_string(
+    "</select></div><div class='scroll tree-scroll' id='file-scroll' data-keep>",
+  )
+  if files.is_empty() {
+    if app.history_loading {
+      out.write_string("<div class='loading'>正在读取提交…</div>")
+    } else if count > 0 {
+      out.write_string(
+        "<div class='no-results'>没有符合条件的文件\{button("reset-filter","","清除筛选","",cls="outlined")}</div>",
+      )
+    } else {
+      out.write_string(
+        "<div class='no-results'>\{if is_index() { "勾选文件后会显示在这里" } else if is_past() { "没有文件改动" } else { "没有待提交的文件" }}</div>",
+      )
+    }
+  } else if app.flat {
+    files.sort_by((a, b) => a.path.to_lower().lexical_compare(b.path.to_lower()))
+    for file in files {
+      file_row(out, file, 0)
+    }
+  } else {
+    show_children(out, tree, 0)
+  }
+  out.write_string("</div>")
+  put("explorer", out.to_string())
+}
+
+///|
+fn render_history() -> Unit {
+  if !is_past() {
+    put("history", "")
+    return
+  }
+  let out = StringBuilder()
+  out.write_string(
+    "<div class='section-title'><b>提交记录</b><span class='qty'>\{app.commits.length()}\{if app.more { "+" } else { "" }}</span><div class='tools end'>",
+  )
+  out.write_string(
+    button(
+      "clear-log",
+      "reset",
+      "",
+      "清除历史筛选",
+      off=app.log_path == "" && app.query == "",
+    ),
+  )
+  out.write_string(
+    "</div></div><div class='finder log-search'><label>\{icon("search")}<input type='search' id='log-input' value='\{h(app.query)}' placeholder='说明、哈希或 @作者' title='按回车搜索' spellcheck='false'></label>\{button("search-log","arrow","","搜索提交")}</div>",
+  )
+  if app.log_path != "" {
+    out.write_string(
+      "<button class='log-chip' data-action='all-history' title='取消文件筛选 · \{h(app.log_path)}'>\{icon("file")}<span class='truncate'>\{h(filename(app.log_path))}</span>\{icon("close")}</button>",
+    )
+  }
+  out.write_string(
+    "<div class='scroll log-scroll' id='history-scroll' data-keep>",
+  )
+  for item in app.commits {
+    let when = local_date(item.date)
+    let label = if item.title == "" {
+      "（无提交说明）"
+    } else {
+      item.title
+    }
+    let head = if item.id == app.repo.head { "<em>HEAD</em>" } else { "" }
+    out.write_string(
+      "<button class='log-item\{active(item.id == app.selected)}' \{action("revision",item.id)} title='\{h(label)}\n\{h(item.author)}  ·  \{h(when)}\n\{item.id}'>",
+    )
+    out.write_string(
+      "<span class='timeline'></span><span class='log-line'>\{head}<code>\{short_id(item.id)}</code><time>\{h(when)}</time></span><b>\{h(label)}</b><small>\{h(item.author)}</small></button>",
+    )
+  }
+  if app.log_loading {
+    out.write_string("<div class='loading'>正在读取历史…</div>")
+  } else if app.log_error != "" {
+    out.write_string(empty("alert", "读取失败", app.log_error))
+  } else if app.commits.is_empty() {
+    out.write_string(
+      empty(
+        "history",
+        "暂无记录",
+        if app.repo.head == "" {
+          "此仓库还没有提交。"
+        } else {
+          "换个关键词试试。"
+        },
+      ),
+    )
+  } else if app.more {
+    out.write_string(
+      button("more-log", "down", "加载更早的提交", "", cls="more"),
+    )
+  }
+  out.write_string("</div>")
+  put("history", out.to_string())
+}

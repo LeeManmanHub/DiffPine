@@ -26,7 +26,7 @@ fn Folder::new(path : String) -> Folder {
 }
 
 ///|
-fn Folder::include(self : Folder, file : Change, reviewed : Bool) -> Unit {
+fn Folder::accumulate(self : Folder, file : Change, reviewed : Bool) -> Unit {
   self.count += 1
   self.staged += file.staged().to_int()
   self.partial += file.partial().to_int()
@@ -54,13 +54,13 @@ fn make_tree(files : Array[Change], seen : Map[String, Bool]) -> Folder {
   for file in files {
     let reviewed = seen.get_or_default(file.path, false)
     let mut node = root
-    node.include(file, reviewed)
+    node.accumulate(file, reviewed)
     let parts = file.path.split("/").to_array()
     for i = 0; i + 1 < parts.length(); i = i + 1 {
       let name = parts[i].to_owned()
       let prefix = if node.path == "" { name } else { node.path + "/" + name }
       node = node.dirs.get_or_init(name, () => Folder::new(prefix))
-      node.include(file, reviewed)
+      node.accumulate(file, reviewed)
     }
     node.files.push(file)
   }
@@ -88,11 +88,13 @@ fn Folder::ordered(self : Folder) -> Array[Change] {
   let items : Array[Change] = []
   fn visit(dir : Folder) -> Unit {
     let dirs = dir.dirs.values().to_array()
-    dirs.sort_by_key(d => d.path.to_lower())
+    dirs.sort_by((a, b) => a.path.to_lower().lexical_compare(b.path.to_lower()))
     for child in dirs {
       visit(child)
     }
-    dir.files.sort_by_key(f => f.path.to_lower())
+    dir.files.sort_by((a, b) => {
+      a.path.to_lower().lexical_compare(b.path.to_lower())
+    })
     for file in dir.files {
       items.push(file)
     }

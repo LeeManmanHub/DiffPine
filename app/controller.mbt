@@ -1,0 +1,454 @@
+///|
+/// 导航和异步加载。仓库、提交、文件请求分别使用序号，晚到的响应不能覆盖新选择。@author liy
+fn busy(state : Bool) -> Unit {
+  app.busy = state
+  effect("busy", if state { "1" } else { "" })
+}
+
+///|
+fn rerender() -> Unit {
+  effect("page", if app.repo.root == "" { "welcome" } else { app.tab })
+  render_header()
+  if app.repo.root == "" {
+    render_welcome()
+    return
+  }
+  render_history()
+  render_tree()
+  render_composer()
+  render_review()
+  render_footer()
+}
+
+///|
+fn current_payload(idx~ : Int32 = -1) -> Json {
+  {
+    "path": Json(app.focus),
+    "kind": Json(app.kind),
+    "oid": Json(app.selected),
+    "version": Json(app.preview.version),
+    "context": Json(app.context),
+    "hunk": Json(idx),
+  }
+}
+
+///|
+fn fetch_diff(reset~ : Bool = true) -> Unit {
+  app.serial += 1
+  let serial = app.serial
+  app.preview = blank_preview()
+  app.patch = parse_patch("")
+  if reset {
+    effect("reset", "diff-scroll")
+  }
+  if app.focus == "" {
+    app.loading = false
+    render_review()
+    return
+  }
+  app.loading = true
+  render_review()
+  request(
+    "diff",
+    current_payload(),
+    fn(data : Preview) {
+      if app.serial != serial {
+        return
+      }
+      app.loading = false
+      app.preview = data
+      app.patch = parse_patch(data.text)
+      render_review()
+    },
+    fail=fn(msg) {
+      if app.serial != serial {
+        return
+      }
+      app.loading = false
+      app.preview = { ..blank_preview(), notice: msg, }
+      render_review()
+    },
+  )
+}
+
+///|
+fn pick_file(
+  path : String,
+  reveal~ : Bool = false,
+  reload~ : Bool = false,
+) -> Unit {
+  let changed = app.focus != path
+  app.focus = path
+  if path != "" {
+    app.selections[app.tab] = path
+    if reveal {
+      let mut dir = dirname(path)
+      while dir != "" {
+        app.folded.remove(dir)
+        dir = dirname(dir)
+      }
+    }
+  }
+  let previous = app.kind
+  app.kind = match active_file() {
+    Some(file) =>
+      if is_past() {
+        "history"
+      } else if is_index() || !file.pending() {
+        "index"
+      } else if !changed && file.partial() && previous == "index" {
+        "index"
+      } else {
+        "work"
+      }
+    None => ""
+  }
+  render_tree()
+  if reveal {
+    effect("reveal", "file")
+  }
+  if changed || reload || previous != app.kind {
+    fetch_diff()
+  } else {
+    render_review()
+  }
+}
+
+///|
+fn ordered_visible() -> Array[Change] {
+  let files = visible_files()
+  if app.flat {
+    files.sort_by((a, b) => a.path.to_lower().lexical_compare(b.path.to_lower()))
+    files
+  } else {
+    make_tree(files, app.seen).ordered()
+  }
+}
+
+///|
+fn choose_visible(
+  preferred : String,
+  force~ : Bool = false,
+  reveal~ : Bool = false,
+) -> Unit {
+  let files = ordered_visible()
+  let path = if files.any(f => f.path == preferred) {
+    preferred
+  } else if files.is_empty() {
+    ""
+  } else {
+    files[0].path
+  }
+  pick_file(path, reload=force, reveal~)
+}
+
+///|
+fn direction(step : Int32, unseen : Bool) -> Unit {
+  let files = ordered_visible()
+  let size = files.length()
+  if size == 0 {
+    return
+  }
+  let mut pos = 0
+  for i, f in files {
+    if f.path == app.focus {
+      pos = i
+      break
+    }
+  }
+  for distance = 1; distance <= size; distance = distance + 1 {
+    let file = files[(pos + distance * step + size) % size]
+    if !unseen || !app.seen.get_or_default(file.path, false) {
+      pick_file(file.path, reveal=true)
+      return
+    }
+  }
+  toast("当前筛选范围已全部审阅")
+}
+
+///|
+fn toggle_seen() -> Unit {
+  if app.focus == "" || app.loading {
+    return
+  }
+  let key = review_key(app.focus)
+  if app.seen.get_or_default(app.focus, false) {
+    app.reviewed.remove(key)
+  } else {
+    app.reviewed[key] = file_stamp(app.focus)
+  }
+  // 仅持久化每个仓库最近的审阅标记，不保存代码内容。
+  if app.reviewed.length() > 12000 {
+    let keys = app.reviewed.keys().to_array()
+    for i = 0; i < 2000; i = i + 1 {
+      app.reviewed.remove(keys[i])
+    }
+  }
+  save("reviewed:" + app.repo.root, Json(app.reviewed).stringify())
+  update_seen()
+  if app.filter == "unseen" {
+    choose_visible(app.focus, reveal=true)
+  } else {
+    render_tree()
+    render_review()
+  }
+  render_footer()
+}
+
+///|
+fn clear_filter() -> Unit {
+  app.search = ""
+  app.filter = "all"
+}
+
+///|
+fn choose_commit(id : String, preserve~ : Bool = false) -> Unit {
+  app.serial += 1
+  let prior = if preserve { app.focus } else { app.log_path }
+  app.selected = id
+  app.changes = []
+  app.focus = ""
+  app.body = ""
+  app.loading = false
+  app.history_loading = id != ""
+  if !preserve {
+    clear_filter()
+    app.folded.clear()
+    effect("reset", "file-scroll")
+  }
+  update_seen()
+  rerender()
+  if id == "" {
+    return
+  }
+  let epoch = app.epoch
+  request(
+    "changed",
+    { "oid": Json(id) },
+    fn(data : HistoryFiles) {
+      if app.selected != id || !is_past() || epoch != app.epoch {
+        return
+      }
+      app.history_loading = false
+      app.changes = parse_changes(data.raw)
+      app.body = data.body
+      update_seen()
+      choose_visible(prior, force=true, reveal=true)
+      render_footer()
+    },
+    fail=fn(msg) {
+      if app.selected != id || !is_past() || epoch != app.epoch {
+        return
+      }
+      app.history_loading = false
+      render_tree()
+      render_review()
+      report(msg)
+    },
+  )
+}
+
+///|
+fn fetch_log(more~ : Bool = false, preserve~ : Bool = false) -> Unit {
+  app.log_serial += 1
+  let serial = app.log_serial
+  app.log_loading = true
+  app.log_error = ""
+  let former = app.selected
+  if !more {
+    app.commits = []
+    app.more = false
+    if !preserve {
+      app.selected = ""
+      app.changes = []
+      app.focus = ""
+      app.history_loading = false
+      app.loading = false
+      app.serial += 1
+      update_seen()
+      effect("reset", "history-scroll")
+    }
+    rerender()
+  } else {
+    render_history()
+  }
+  let args : Json = {
+    "skip": Json(app.commits.length()),
+    "query": Json(app.query),
+    "path": Json(app.log_path),
+  }
+  request(
+    "log",
+    args,
+    fn(data : RawLog) {
+      if serial != app.log_serial || !is_past() {
+        return
+      }
+      app.log_loading = false
+      let entries = parse_log(data.raw)
+      app.more = entries.length() == 80
+      app.commits.append(entries[:])
+      if more {
+        render_history()
+        return
+      }
+      let id = if preserve && entries.any(rev => rev.id == former) {
+        former
+      } else if entries.is_empty() {
+        ""
+      } else {
+        entries[0].id
+      }
+      choose_commit(id, preserve~)
+      effect("reveal", "commit")
+    },
+    fail=fn(msg) {
+      if serial != app.log_serial || !is_past() {
+        return
+      }
+      app.log_loading = false
+      app.log_error = msg
+      render_history()
+      render_review()
+    },
+  )
+}
+
+///|
+fn switch_tab(tab : String) -> Unit {
+  if app.repo.root == "" {
+    return
+  }
+  let previous = app.focus
+  app.tab = tab
+  app.epoch += 1
+  app.log_serial += 1
+  app.log_loading = false
+  app.history_loading = false
+  app.serial += 1
+  app.focus = ""
+  app.kind = ""
+  app.folded.clear()
+  clear_filter()
+  effect("reset", "file-scroll")
+  if is_past() {
+    fetch_log()
+  } else {
+    app.selected = ""
+    update_seen()
+    rerender()
+    choose_visible(
+      app.selections.get_or_default(tab, previous),
+      force=true,
+      reveal=true,
+    )
+  }
+}
+
+///|
+fn remember(root : String) -> Unit {
+  app.recent.retain(s => s.to_lower() != root.to_lower())
+  app.recent.insert(0, root)
+  if app.recent.length() > 12 {
+    let _ = app.recent.pop()
+  }
+  save("recent", Json(app.recent).stringify())
+}
+
+///|
+/// 按操作种类保留当前文件和草稿。提交成功后回到剩余改动。
+fn accept(snap : Snapshot, reason : String) -> Unit {
+  let previous = app.focus
+  app.epoch += 1
+  app.serial += 1
+  app.repo = snap
+  app.files = parse_status(snap.raw)
+  if reason == "open" {
+    app.reviewed = read_saved("reviewed:" + snap.root, {})
+    app.draft = load("draft:" + snap.root)
+    app.selections.clear()
+    remember(snap.root)
+    app.log_path = ""
+    app.query = ""
+    app.focus = ""
+    switch_tab("work")
+    return
+  }
+  if reason == "commit" {
+    app.draft = ""
+    save("draft:" + snap.root, "")
+  }
+  if reason == "commit" ||
+    reason == "undo" ||
+    (reason == "restore" && is_past()) ||
+    reason == "recover" {
+    switch_tab("work")
+    return
+  }
+  if is_past() {
+    fetch_log(preserve=reason == "refresh")
+  } else {
+    update_seen()
+    render_header()
+    render_composer()
+    render_footer()
+    choose_visible(previous, force=true)
+  }
+}
+
+///|
+fn open_repo(path : String) -> Unit {
+  if path.trim().is_empty() {
+    report("请先选择或填写项目路径")
+    return
+  }
+  busy(true)
+  request(
+    "open",
+    { "path": Json(path) },
+    fn(snap : Snapshot) {
+      busy(false)
+      close_dialog()
+      accept(snap, "open")
+    },
+    fail=fn(msg) {
+      busy(false)
+      report(msg)
+    },
+  )
+}
+
+///|
+fn refresh(automatic~ : Bool = false) -> Unit {
+  if app.repo.root == "" || app.busy || app.dialog != "" {
+    return
+  }
+  let epoch = app.epoch
+  if !automatic {
+    busy(true)
+  }
+  request(
+    "refresh",
+    {},
+    fn(snap : Snapshot) {
+      if !automatic {
+        busy(false)
+      }
+      if epoch != app.epoch {
+        return
+      }
+      if !automatic || snap.token != app.repo.token {
+        accept(snap, "refresh")
+        if !automatic {
+          toast("已刷新")
+        }
+      }
+    },
+    fail=fn(msg) {
+      if !automatic {
+        busy(false)
+      }
+      report(msg)
+    },
+  )
+}

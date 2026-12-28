@@ -1,0 +1,86 @@
+# 使用 Windows 自带的 .NET Framework 和 MoonBit 的 JS 目标构建便携版。@author liy
+[CmdletBinding()]
+param(
+    [string]$CacheDir = (Join-Path $env:LOCALAPPDATA "ZhiLanGit-build"),
+    [switch]$Check,
+    [switch]$GuiTest,
+    [switch]$Zip
+)
+$ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
+$utf8 = [Text.UTF8Encoding]::new($false)
+[Console]::OutputEncoding = $utf8
+$OutputEncoding = $utf8
+$CacheDir = [IO.Path]::GetFullPath($CacheDir)
+$null = [IO.Directory]::CreateDirectory($CacheDir)
+$root = $PSScriptRoot
+$view = Join-Path $CacheDir 'wv'
+$version = '1.0.3537.50'
+$csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
+$target = Join-Path $root 'release/ZhiLanGit'
+if ($GuiTest) {
+    if ($Zip) { throw '测试版不能打包为发布产物。' }
+    $target = Join-Path $root '.qa/app'
+}
+if (Test-Path -LiteralPath "$CacheDir/moon/bin/moon.exe") {
+    $env:MOON_HOME = Join-Path $CacheDir 'moon'
+    $env:PATH = "$env:MOON_HOME\bin;$env:PATH"
+}
+if (-not (Get-Command -Name moon -ErrorAction SilentlyContinue)) {
+    throw '请安装 MoonBit CLI，或通过 -CacheDir 指定含 moon/bin/moon.exe 的工具缓存。'
+}
+if (-not (Test-Path -LiteralPath $csc)) { throw '需要 Windows x64 的 .NET Framework 4.8。' }
+if (-not (Test-Path -LiteralPath "$view/lib/net462/Microsoft.Web.WebView2.WinForms.dll")) {
+    $archive = Join-Path $CacheDir 'wv.zip'
+    $source = "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$version/microsoft.web.webview2.$version.nupkg"
+    Invoke-WebRequest -Uri $source -OutFile $archive
+    if ((Get-FileHash -Algorithm SHA256 -LiteralPath $archive).Hash -ne '5EA526BBD728ADDA0DA4D31219267E96460494A427E4894C4E09D9F320F4B9AA') {
+        throw 'WebView2 SDK 校验失败。'
+    }
+    Expand-Archive -LiteralPath $archive -DestinationPath $view -Force
+}
+. "$root/scripts/Icon.ps1"
+Push-Location -LiteralPath $root
+try {
+    $null = [IO.Directory]::CreateDirectory("$target/ui")
+    $native = (Get-ChildItem -LiteralPath "$root/native" -Filter '*.cs').FullName
+    $common = @('/nologo','/utf8output','/codepage:65001','/platform:x64','/optimize+','/r:System.dll','/r:System.Core.dll',
+        '/r:System.Drawing.dll','/r:System.Windows.Forms.dll','/r:System.Web.Extensions.dll')
+    if ($Check) {
+        & moon check --target js
+        if ($LASTEXITCODE) { throw 'MoonBit 检查失败。' }
+        & moon test --target js
+        if ($LASTEXITCODE) { throw 'MoonBit 测试失败。' }
+        $testSrc = $native | Where-Object { [IO.Path]::GetFileName($_) -notin @('Desktop.cs','Picker.cs') }
+        & $csc @common /define:TEST /target:exe "/out:$CacheDir/test.exe" @testSrc (Join-Path $root "tests/RepositoryTests.cs")
+        if ($LASTEXITCODE) { throw 'Git 集成测试编译失败。' }
+        & "$CacheDir/test.exe"
+        if ($LASTEXITCODE) { throw 'Git 集成测试失败。' }
+    }
+    & moon build --target js --release
+    if ($LASTEXITCODE) { throw 'MoonBit 构建失败。' }
+    $icon = Join-Path $CacheDir 'ZhiLanGit.ico'
+    New-ZhiLanIcon -Destination $icon
+    $dlls = @("$view/lib/net462/Microsoft.Web.WebView2.Core.dll","$view/lib/net462/Microsoft.Web.WebView2.WinForms.dll")
+    $desktop = @('/target:winexe',"/out:$target/ZhiLanGit.exe","/win32icon:$icon","/win32manifest:$root/native/app.manifest")
+    foreach ($dll in $dlls) { $desktop += "/r:$dll" }
+    if ($GuiTest) { $desktop += '/define:GUI_TEST;TEST'; $desktop += (Join-Path $root "tests/GuiSmoke.cs") }
+    & $csc @common @desktop @native
+    if ($LASTEXITCODE) { throw 'Windows 桌面程序编译失败。' }
+    Copy-Item -LiteralPath $dlls -Destination $target -Force
+    Copy-Item -LiteralPath "$view/runtimes/win-x64/native/WebView2Loader.dll" -Destination $target -Force
+    Copy-Item -LiteralPath "$view/LICENSE.txt" -Destination "$target/WebView2-LICENSE.txt" -Force
+    Copy-Item -LiteralPath "$view/NOTICE.txt" -Destination "$target/WebView2-NOTICE.txt" -Force
+    Copy-Item -LiteralPath "$root/_build/js/release/build/app/app.js" -Destination "$target/ui/app.js" -Force
+    foreach ($file in @('index.html','bridge.js','style.css','dialogs.css','diff.css')) {
+        Copy-Item -LiteralPath "$root/ui/$file" -Destination "$target/ui/$file" -Force
+    }
+    Write-Output "Built $target/ZhiLanGit.exe"
+    if ($Zip) {
+        $guide = "$root/docs/快速上手.md"
+        if (Test-Path -LiteralPath $guide) { Copy-Item -LiteralPath $guide -Destination "$target/快速上手.md" -Force }
+        $zipPath = Join-Path $root 'release/ZhiLanGit-0.1.0-win-x64.zip'
+        Compress-Archive -LiteralPath $target -DestinationPath $zipPath -Force
+        Get-FileHash -LiteralPath $zipPath -Algorithm SHA256 | Format-List Hash, Path
+    }
+} finally { Pop-Location }

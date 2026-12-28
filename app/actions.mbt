@@ -1,0 +1,187 @@
+///|
+/// 暂存和提交只传递明确的相对路径列表；回滚还会提交当前差异的版本标识。@author liy
+fn write_git(operation : String, payload : Json) -> Unit {
+  if app.busy || read_only() {
+    return
+  }
+  busy(true)
+  request(
+    operation,
+    payload,
+    fn(result : WriteResult) {
+      busy(false)
+      accept(result.snapshot, operation)
+      toast(result.notice)
+    },
+    fail=fn(msg) {
+      busy(false)
+      report(msg)
+      refresh(automatic=true)
+    },
+  )
+}
+
+///|
+fn stage(files : Array[Change], adding : Bool) -> Unit {
+  let selected = files.filter(f => if adding { f.pending() } else { f.staged() })
+  if selected.is_empty() {
+    return
+  }
+  let paths = selected.map(f => f.path)
+  let op = if adding { "stage" } else { "unstage" }
+  let start = () => write_git(op, { "paths": Json(paths) })
+  if selected.any(f => f.partial()) {
+    let what = if adding {
+      "暂存这些文件的全部内容"
+    } else {
+      "取消这些文件的全部暂存"
+    }
+    let note = "清单里有部分暂存的文件。此操作会替换已选文件的暂存版本，工作区不变。也可以返回，逐块选择需要的改动。"
+    confirm(
+      what + "？",
+      confirm_path(paths.join("\n"), note),
+      "继续",
+      start,
+      danger=false,
+    )
+  } else {
+    start()
+  }
+}
+
+///|
+fn toggle_file(path : String) -> Unit {
+  for file in scope_files() {
+    if file.path == path {
+      stage([file], !is_index() && file.pending())
+      break
+    }
+  }
+}
+
+///|
+/// 搜索结果中的父目录复选框仅作用于当前可见范围；提交则始终核对全部暂存文件。
+fn toggle_folder(folder : String) -> Unit {
+  let files = visible_files().filter(f => {
+    belongs(f.path, folder) && !f.conflict()
+  })
+  stage(files, !is_index() && files.any(f => f.pending()))
+}
+
+///|
+fn submit() -> Unit {
+  let files = staged_files()
+  if files.is_empty() {
+    report("请先在目录树中勾选要提交的文件。")
+    return
+  }
+  if app.draft.trim().is_empty() {
+    effect("focus", "message")
+    report("请填写提交说明")
+    return
+  }
+  let message = app.draft
+  let paths = files.map(f => f.path)
+  let out = StringBuilder()
+  out.write_string(
+    "<p>将全部暂存内容提交到本地分支 <b>\{h(app.repo.branch)}</b>，不会自动推送。</p><pre class='target'>\{h(message)}</pre>",
+  )
+  out.write_string(
+    "<h3>全部暂存文件 · \{files.length()}</h3><div class='commit-list'>",
+  )
+  for file in files {
+    let extra = if file.partial() { "<em>仅已暂存部分</em>" } else { "" }
+    out.write_string(
+      "<div>\{badge(file.x)}<span>\{h(file.path)}</span>\{extra}</div>",
+    )
+  }
+  out.write_string("</div>")
+  confirm(
+    "确认本次提交",
+    out.to_string(),
+    "提交到本地",
+    () => {
+      write_git("commit", { "paths": Json(paths), "message": Json(message) })
+    },
+    danger=false,
+  )
+}
+
+///|
+fn restore_file() -> Unit {
+  guard active_file() is Some(file) else { return }
+  if !app.preview.canRestore {
+    return
+  }
+  let payload = current_payload()
+  let (title, note) = if is_past() {
+    let version = if file.x == "D" {
+      "被删除前的版本"
+    } else {
+      short_id(app.selected) + " 中的版本"
+    }
+    (
+      "还原历史文件？",
+      "将工作区文件替换为" +
+      version +
+      "。保留暂存区和提交历史。原文件会先备份到恢复记录。",
+    )
+  } else {
+    (
+      "丢弃未暂存改动？", "使用暂存区的版本还原这个文件。已暂存部分保留，回滚前的文件可以从恢复记录找回。",
+    )
+  }
+  confirm(title, confirm_path(file.path, note), "确认还原", () => {
+    write_git("restore", payload)
+  })
+}
+
+///|
+fn discard_hunk(i : Int32) -> Unit {
+  let payload = current_payload(idx=i)
+  let msg = "只丢弃第 \{i+1} 个差异块，其他区块和已暂存内容不变。回滚前会备份整个文件。"
+  confirm("丢弃此区块？", confirm_path(app.focus, msg), "丢弃区块", () => {
+    write_git("dropHunk", payload)
+  })
+}
+
+///|
+fn undo_or_revert(undo : Bool) -> Unit {
+  guard revision() is Some(item) else { return }
+  let operation = if undo { "undo" } else { "revert" }
+  let (title, note, label) = if undo {
+    (
+      "撤销最近一次提交？", "当前分支将回到上一次提交，原代码保留在暂存区。枝览不会联网检查远端，请确认这条提交从未推送或分享。",
+      "确认未共享，撤销",
+    )
+  } else {
+    (
+      "创建反向提交？", "将在本地创建一条新提交，抵消这次变更并保留历史。需要干净的工作区，预演发现冲突时会停止。",
+      "创建反向提交",
+    )
+  }
+  let description = confirm_path(short_id(item.id) + "  " + item.title, note)
+  confirm(title, description, label, () => {
+    write_git(operation, { "oid": Json(item.id) })
+  })
+}
+
+///|
+fn recover_file(value : String) -> Unit {
+  let parts = value.split("|").to_array()
+  if parts.length() != 3 {
+    return
+  }
+  let note = if parts[1] == "missing" {
+    "回滚前此文件不存在。恢复时会备份并移除由枝览还原的文件。如果已有新改动，将自动停止。"
+  } else {
+    "将文件恢复到这次回滚之前，暂存区不会改变。如果已有新改动，将自动停止。"
+  }
+  let ticket = parts[0].to_owned()
+  confirm(
+    "恢复到回滚前？",
+    confirm_path(parts[2].to_owned(), note),
+    "恢复",
+    () => write_git("recover", { "ticket": Json(ticket) }),
+  )
+}
