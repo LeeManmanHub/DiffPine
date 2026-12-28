@@ -203,6 +203,21 @@ fn apply_merge(command : String) -> Unit {
   let deletion = (kind == "left" && !file.leftExists) ||
     (kind == "right" && !file.rightExists)
   let text = if kind == "manual" { merge_content("result") } else { "" }
+  let audit = audit_entries(
+    kind,
+    if kind == "left" {
+      file.left
+    } else if kind == "right" {
+      file.right
+    } else {
+      text
+    },
+    if kind == "manual" {
+      merge_content("draft")
+    } else {
+      ""
+    },
+  )
   let args : Json = {
     "path": Json(file.path),
     "version": Json(file.version),
@@ -219,6 +234,7 @@ fn apply_merge(command : String) -> Unit {
       close_dialog()
       merge_session.file = None
       draft_batch.created.remove(file.path)
+      record_audit(file.path, audit, result.snapshot)
       accept(result.snapshot, "resolve")
       let rest = make_tree(conflicts(), {}).ordered()
       if command.has_suffix("-next") && !rest.is_empty() {

@@ -130,3 +130,36 @@ dialog::backdrop { background: #11112242; backdrop-filter: blur(2px); }
 .feed .empty { margin:0 auto; padding:10px }
 .feed .code-line code { overflow-wrap:anywhere; min-width:0 }
 @media(max-width:1160px){ header .tools { gap:1px } header .tools .square { width:28px } header .tab { padding-inline:9px } }
+
+/* 增量审阅、工作区检查点与合并复查。@author liy */
+.review-bar { display:flex; align-items:center; justify-content:space-between; margin:0 10px 6px; padding:3px; background:var(--hover); border-radius:9px; gap:1px }
+.review-bar .btn { flex:auto; gap:4px; font-size:12px; padding:0 4px; height:26px; color:var(--faded) }
+.review-bar .btn:hover,.review-bar .btn.active,.review-bar .btn:first-child { color:var(--accent); background:var(--bg); box-shadow:0 1px 3px #0001; border-radius:7px }
+.review-bar .i { width:14px; height:14px }
+.folder-progress { font-variant-numeric:tabular-nums; font-size:11px }
+.folder-progress.active,.hunk .block-mark.active { color:var(--brand); font-weight:600 }
+.hunk .block-mark { flex:none }
+.module-title .file-name { color:var(--accent) }
+#module-rules { width:100%; min-height:175px; padding:12px; background:var(--panel); font:13px/1.8 var(--mono); border:1px solid var(--line); border-radius:9px; resize:vertical; color:var(--body) }
+dialog[data-mode=points],dialog[data-mode=audit],dialog[data-mode=modules] { width:min(660px,92vw) }
+.point-options { padding:12px; background:var(--panel); border-radius:10px }
+.point-options summary { cursor:pointer; color:var(--accent) }
+.point-options .v5-field { flex:1; min-width:0 }
+.point-row { display:flex; align-items:center; gap:6px; border-top:1px solid var(--line); padding:12px 0 }
+.point-row div { flex:1; min-width:0 }
+.point-row small,.audit-row small { display:block; color:var(--faded); margin-top:4px }
+dialog[data-mode=point-files] { width:min(1240px,95vw); height:90vh; max-height:95vh }
+dialog[data-mode=point-files] .modal-body { display:flex; flex-direction:column; min-height:0; flex:1; padding:0 }
+.point-caption { padding:10px 16px; border-bottom:1px solid var(--line); color:var(--faded); font-size:12px }
+.point-grid { flex:1; display:grid; min-height:0; grid-template-columns: minmax(180px,23%) minmax(0,1fr) }
+.point-grid aside { border-right:1px solid var(--line); padding:12px; background:var(--panel); min-height:0 }
+.point-grid aside strong { display:block; font-size:12px; margin:9px 4px }
+.point-grid section { display:flex; flex-direction:column; min-width:0; min-height:0 }
+.point-file { display:flex; align-items:center; gap:7px; padding:7px; width:100%; border-radius:7px }
+.point-file:hover { background:var(--hover) }
+.point-file.active { background:var(--accent-bg); color:var(--accent) }
+#point-dir { max-width:34%; background:var(--bg); color:var(--body); border-radius:7px; border:1px solid var(--line); padding:6px }
+.audit-tabs { display:flex; gap:6px; flex-wrap:wrap; margin:13px 0 }
+.audit-row { padding:12px 0; border-top:1px solid var(--line) }
+.audit-row p { font-size:12px; color:var(--faded); margin:5px 0 }
+@media(max-width:1140px) { .review-bar .i,.hunk .block-mark .i { display:none } }

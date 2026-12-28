@@ -109,12 +109,23 @@ namespace DiffPine
             return full;
         }
 
+        private long reviewBudget;
         private string Stamp(string path)
         {
             try
             {
                 var file = new FileInfo(Local(path, false));
-                return file.Exists ? file.LastWriteTimeUtc.Ticks + "/" + file.Length : "-";
+                if (!file.Exists) { return "-"; }
+                // 对普通源文件比较原始字节，避免仅保存文件就丢失进度，也能发现等长改写。
+                if (file.Length <= PreviewLimit && file.Length <= reviewBudget)
+                {
+                    reviewBudget -= file.Length;
+                    try { return Fingerprint(Local(path, true)); }
+                    catch (IOException) { /* 其他程序独占文件时按元数据比较。 */ }
+                    catch (InvalidOperationException) { /* 目录链接不读取内容。 */ }
+                    catch (UnauthorizedAccessException) { /* 没有读取权限时使用文件状态。 */ }
+                }
+                return file.LastWriteTimeUtc.Ticks + "/" + file.Length;
             }
             catch (Exception) { return "!"; }
         }
@@ -133,6 +144,7 @@ namespace DiffPine
             var indexed = new Dictionary<string, string>();
             string[] raw = delta.Split(Git.Zero);
             for (int i = 0; i + 1 < raw.Length; i += 2) { indexed[raw[i + 1]] = raw[i]; }
+            reviewBudget = 32L * 1024 * 1024;
             foreach (Entry file in snap.Files.Values)
             {
                 string item;

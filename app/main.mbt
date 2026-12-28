@@ -23,6 +23,39 @@ fn event(key : String, data : String) -> Unit {
     return
   }
   match key {
+    "points" => point_request("pointList", {})
+    "point-settings" | "point-clean" | "point-create" => point_options(key)
+    "point-drop" => remove_points([data])
+    "point-other" => point_other(data)
+    "point-pair" => compare_points(points.source, data)
+    "point-live" => compare_points(data, "")
+    "point-select" => point_select(data)
+    "point-folder" | "point-file" | "point-block" => point_restore(key, data)
+    "review-hub" => review_hub()
+    "delta" => {
+      close_dialog()
+      app.search = ""
+      app.filter = data
+      choose_visible(app.focus, reveal=true)
+    }
+    "block-seen" => mark_block(number(data))
+    "pending-blocks" => {
+      chosen_lines.clear()
+      review.pending = !review.pending
+      effect("reset", "diff-scroll")
+      render_review()
+    }
+    "modules" => modules_dialog()
+    "module-save" => use_modules(true)
+    "module-tree" => use_modules(false)
+    "module-read" => {
+      let files = visible_files().filter(f => {
+        module_name(f.path, review.rules) == data
+      })
+      if !files.is_empty() {
+        review_files(files, data)
+      }
+    }
     "open" => open_dialog()
     "clone" => clone_form()
     "clone-pick" =>
@@ -132,6 +165,12 @@ fn event(key : String, data : String) -> Unit {
     "merge-finish" => end_merge(false)
     "merge-abort" => end_merge(true)
     "merge-submit" => submit_merge(data == "abort")
+    "audit" => audit_dialog(data)
+    "audit-file" => {
+      close_dialog()
+      app.selections["index"] = data
+      switch_tab("index")
+    }
     "merge-review" => {
       close_dialog()
       switch_tab("index")
@@ -185,6 +224,10 @@ fn event(key : String, data : String) -> Unit {
       render_tree()
     }
     "flat" => {
+      if review.modules {
+        use_modules(false)
+        return
+      }
       app.flat = !app.flat
       remember_flag("flat", app.flat)
       render_tree()

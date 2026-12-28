@@ -78,6 +78,17 @@ namespace DiffPine
             }
             var fields = Raw(Record("log")).Split(Git.Zero);
             for (int i = 0; i+4 < fields.Length; i += 5) { Revision(fields[i]); }
+            // 以演练仓库的索引为旧版本，复用真实差异来回放比较窗口，不创建本机记录。
+            if (syncing)
+            {
+                const string order = "web/src/views/orders/index.vue";
+                replies["pointList|||"] = new { bytes = 8192, items = new[] { new {
+                    id = "sample", name = "订单页调整前", branch = snap.branch, count = 8, bytes = 8192,
+                    date = DateTimeOffset.Now.ToUnixTimeMilliseconds().ToString() } } };
+                replies["pointCompare|||"] = new { ticket = "sample", items = new[] { new { path = order, kind = "M" } } };
+                replies["pointDiff|||"] = Record("diff", order, "work");
+            }
+            else { Record("pointList"); }
             Record("shelves");
             var list = (BranchList)Record("branches");
             if (!merging)

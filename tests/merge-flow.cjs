@@ -127,6 +127,13 @@ module.exports = async function mergeFlow(h) {
   run('apply'); confirm();
   await waitFor(()=>mode('conflicts'));
   check(!unresolved() && current()===initial && text('dialog').includes('检查合并结果'),'最后一处解决后停在合并检查');
+  await dialog('audit','audit');
+  check(text('.audit-row').length>0 && text('dialog').includes('采用传入') && text('dialog').includes(ts), '复查两份已应用文件');
+  click('audit','manual');
+  check(text('dialog').includes(ts) && !text('dialog').includes(java), '复查只看手动修改');
+  click('audit','right');
+  check(text('dialog').includes(java) && text('.audit-row').includes('采用传入'), '采用传入的记录带行号');
+  await dialog('conflicts','conflicts');
   await dialog('merge-finish','merge-final');
   const message='feat(订单): 合并冲突演练';
   fill('merge-message',message);

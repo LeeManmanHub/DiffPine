@@ -39,6 +39,20 @@ fn pick_lines(raw : String, keys : Json, reverse : Bool) -> String raise {
 ///|
 fn parse_input(input : Json) -> String raise {
   match input {
+    {
+      "parser": "pointBlock",
+      "patch": String(patch),
+      "saved": String(saved),
+      "live": String(live),
+      "index": n,
+      ..
+    } => {
+      guard @gitcore.restore_block(patch, saved, live, @json.from_json(n))
+        is Some(result) else {
+        raise Rejected("检查点差异块已变化，请重新比较。")
+      }
+      result
+    }
     { "parser": "clone", "source": String(source), "path": String(path), .. } =>
       clone_args(source, path)
     { "parser": "status", "text": String(raw), .. } => snapshot(raw)

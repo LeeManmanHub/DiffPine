@@ -120,6 +120,11 @@ fn merge_queue() -> Unit {
       "<div class='sync-hint'>\{icon("check-circle")}<p>所有冲突均已解决。请核对暂存区，再继续当前操作。</p></div>",
     )
   }
+  out.write_string(
+    "<div class='v5-row'><b>本轮决策与重复提示</b>" +
+    button("audit", "list", "合并结果复查", "", cls="outlined") +
+    "</div>",
+  )
   let staged = staged_files()
   if !staged.is_empty() {
     out.write_string(
@@ -251,6 +256,7 @@ fn submit_merge(abort : Bool) -> Unit {
     fn(result : WriteResult) {
       busy(false)
       close_dialog()
+      save(audit_key(app.repo), "")
       accept(result.snapshot, op)
       if merging() {
         merge_queue()

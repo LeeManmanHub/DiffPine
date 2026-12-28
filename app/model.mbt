@@ -240,8 +240,16 @@ fn file_stamp(path : String) -> String {
 fn update_seen() -> Unit {
   app.seen = {}
   for file in scope_files() {
-    let stamp = file_stamp(file.path)
-    if stamp != "" && app.reviewed.get(review_key(file.path)) == Some(stamp) {
+    let done = if is_past() {
+      side_reviewed(file.path, "history")
+    } else if is_index() {
+      side_reviewed(file.path, "index")
+    } else {
+      (!file.pending() || side_reviewed(file.path, "work")) &&
+      (!file.staged() || side_reviewed(file.path, "index")) &&
+      !file.conflict()
+    }
+    if done {
       app.seen[file.path] = true
     }
   }
@@ -252,6 +260,7 @@ fn visible_files() -> Array[Change] {
   scope_files().filter(f => {
     matches(f, app.search) &&
     (match app.filter {
+      "again" | "fresh" | "done" => delta_status(f.path) == app.filter
       "unseen" => !app.seen.get_or_default(f.path, false)
       "pending" => f.pending()
       "partial" => f.partial()

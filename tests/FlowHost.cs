@@ -20,6 +20,7 @@ namespace DiffPine
                     return repo.Refresh();
                 case "refresh": case "diff": case "log": case "changed":
                 case "conflict": case "saveDraft": case "resolve": case "finishMerge": case "abortMerge":
+                case "pointList": case "pointCompare": case "pointCreate": case "pointDiff": case "pointRestore": case "pointDelete":
                 case "shelves": case "shelfFiles": case "shelfSave": case "shelfApply": case "remoteEdit":
                 case "hunk": case "lines": case "commit": case "stage": case "unstage":
                 case "branches": case "switch": case "fetch": case "syncPreview": case "syncApply":

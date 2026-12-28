@@ -14,6 +14,13 @@ namespace DiffPine
             Verify(req, false);
             switch (req.action)
             {
+                case "pointList": return PointList();
+                case "pointCreate": return CreatePoint(req);
+                case "pointCompare": return ComparePoints(req);
+                case "pointDiff": return PointDiff(req);
+                case "pointDelete":
+                    foreach (var id in req.paths) { ReadPoint(id); DeletePoint(id); }
+                    return PointList();
                 case "log": return new { raw = Execute(req) };
                 case "changed": return Changed(req.oid);
                 case "diff": return Diff(req);
@@ -27,6 +34,7 @@ namespace DiffPine
             string notice;
             switch (req.action)
             {
+                case "pointRestore": notice = RestorePoint(req); break;
                 case "syncPreview": return InspectSync(req);
                 case "syncApply": notice = ApplySync(req); break;
                 case "remoteEdit": pendingSync = null; notice = Execute(req); break;

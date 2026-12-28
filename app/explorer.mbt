@@ -27,7 +27,13 @@ fn checkbox(state : String, path : String, dir : Bool) -> String {
 ///|
 fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
   let path = file.path
-  let label = if app.flat { path } else { filename(path) }
+  let label = if review.modules {
+    filename(path)
+  } else if app.flat {
+    path
+  } else {
+    filename(path)
+  }
   let code = file.kind(is_index() || is_past())
   let state = if file.conflict() {
     "locked"
@@ -54,6 +60,11 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
   )
   if file.partial() && !is_past() {
     out.write_string("<span class='partial'>部分</span>")
+  }
+  if !seen && was_reviewed(path) {
+    out.write_string(
+      "<span class='partial' title='有新改动或尚有区块未审'>待复查</span>",
+    )
   }
   if seen {
     out.write_string(
@@ -89,7 +100,7 @@ fn show_folder(out : StringBuilder, first : Folder, level : Int32) -> Unit {
   )
   out.write_string(checkbox(dir.check(), dir.path, true))
   out.write_string(
-    "<button class='file-name' \{action("read-dir",dir.path)} aria-label='连续查看 \{name}'><span class='dir-icon'>\{icon(glyph)}</span><span class='truncate'>\{h(label)}</span><small>\{dir.count}</small></button></div>",
+    "<button class='file-name' \{action("read-dir",dir.path)} aria-label='连续查看 \{name}'><span class='dir-icon'>\{icon(glyph)}</span><span class='truncate'>\{h(label)}</span><small class='folder-progress\{active(dir.seen == dir.count)}'>\{dir.seen}/\{dir.count}</small></button></div>",
   )
   if !collapsed {
     show_children(out, dir, level + 1)
@@ -149,7 +160,7 @@ fn render_tree() -> Unit {
       off=files.is_empty(),
     ),
   )
-  if !app.flat {
+  if !app.flat && !review.modules {
     let folding = app.folded.is_empty()
     out.write_string(
       button(
@@ -191,6 +202,11 @@ fn render_tree() -> Unit {
   out.write_string(
     "<select id='scope' title='筛选范围'>\{filter_option("all","全部")}\{filter_option("unseen","未审阅")}",
   )
+  out.write_string(
+    filter_option("again", "待复查") +
+    filter_option("fresh", "首次审阅") +
+    filter_option("done", "已审阅"),
+  )
   if !is_index() && !is_past() {
     out.write_string(
       filter_option("pending", "未暂存") +
@@ -200,7 +216,7 @@ fn render_tree() -> Unit {
     )
   }
   out.write_string(
-    "</select></div><div class='scroll tree-scroll' id='file-scroll' data-keep>",
+    "</select></div>\{review_bar()}<div class='scroll tree-scroll' id='file-scroll' data-keep>",
   )
   if files.is_empty() {
     if app.history_loading {
@@ -214,6 +230,8 @@ fn render_tree() -> Unit {
         "<div class='no-results'>\{if is_index() { "勾选文件后会显示在这里" } else if is_past() { "没有文件改动" } else { "没有待提交的文件" }}</div>",
       )
     }
+  } else if review.modules {
+    render_modules(out, files)
   } else if app.flat {
     files.sort_by((a, b) => a.path.to_lower().lexical_compare(b.path.to_lower()))
     for file in files {

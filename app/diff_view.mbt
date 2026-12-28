@@ -157,10 +157,51 @@ fn render_patch(
     out.write_string(empty("check", "没有文本差异", desc))
   } else {
     out.write_string("<div class='patch'>")
+    let marks = if browsing { {} } else { known_blocks() }
+    let mut shown = 0
     for i, part in patch.hunks {
+      let seen = !browsing &&
+        review.ids.get(i) is Some(key) &&
+        marks.contains(key)
+      if !browsing && review.pending && seen {
+        continue
+      }
+      shown += 1
       out.write_string(
         "<div class='hunk' data-block='\{i}'><span class='hunk-number'>\{i+1}/\{patch.hunks.length()}</span><code>\{h(part.heading)}</code>",
       )
+      if region == "point-diff" && preview.canHunk && !read_only() {
+        out.write_string(
+          button(
+            "point-block",
+            "undo",
+            "恢复此块",
+            "",
+            data=i.to_string(),
+            cls="stage-link",
+          ),
+        )
+      }
+      if !browsing {
+        out.write_string(
+          button(
+            "block-seen",
+            if seen {
+              "check-circle"
+            } else {
+              "circle"
+            },
+            if seen {
+              "已阅"
+            } else {
+              "标为已阅"
+            },
+            "切换区块审阅 " + (i + 1).to_string(),
+            data=i.to_string(),
+            cls="block-mark" + active(seen),
+          ),
+        )
+      }
       if !browsing && preview.canHunk && !read_only() {
         let idx = i.to_string()
         let staged = app.kind == "index"
@@ -204,6 +245,11 @@ fn render_patch(
         pretty,
         split,
         !browsing && preview.canHunk && !read_only(),
+      )
+    }
+    if shown == 0 {
+      out.write_string(
+        "<p class='notice'>本文件所有区块已阅，点击“全部区块”重新查看。</p>",
       )
     }
     out.write_string("</div>")
@@ -275,7 +321,7 @@ fn revision_banner(out : StringBuilder) -> Unit {
 
 ///|
 fn file_toolbar(out : StringBuilder, file : Change) -> Unit {
-  let seen = app.seen.get_or_default(file.path, false)
+  let seen = side_reviewed(file.path, app.kind)
   let parent = dirname(file.path)
   let dir = if parent == "" {
     ""
@@ -423,6 +469,23 @@ fn diff_controls(out : StringBuilder, file : Change) -> Unit {
     }
   }
   out.write_string("<div class='tools end'>")
+  if !app.loading && !review.ids.is_empty() {
+    let marks = known_blocks()
+    let done = review.ids.filter(k => marks.contains(k)).length()
+    out.write_string(
+      button(
+        "pending-blocks",
+        "",
+        if review.pending {
+          "全部区块"
+        } else {
+          "只看待审 \{review.ids.length()-done}/\{review.ids.length()}"
+        },
+        "切换待审区块",
+        cls="outlined" + active(review.pending),
+      ),
+    )
+  }
   if app.patch.hunks.length() > 1 {
     out.write_string(
       button(
@@ -551,4 +614,5 @@ fn render_review() -> Unit {
       }
   }
   put("review", out.to_string())
+  remember_position()
 }

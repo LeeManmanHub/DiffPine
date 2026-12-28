@@ -36,6 +36,8 @@ fn current_payload(idx~ : Int32 = -1) -> Json {
 fn fetch_diff(reset~ : Bool = true) -> Unit {
   end_reader()
   chosen_lines.clear()
+  review.ids = []
+  review.pending = false
   app.serial += 1
   let serial = app.serial
   app.preview = blank_preview()
@@ -61,6 +63,7 @@ fn fetch_diff(reset~ : Bool = true) -> Unit {
       app.loading = false
       app.preview = data
       app.patch = parse_patch(data.text)
+      review.ids = block_ids(app.patch)
       render_review()
     },
     fail=fn(msg) {
@@ -87,6 +90,9 @@ fn pick_file(
   if path != "" {
     app.selections[app.tab] = path
     if reveal {
+      if review.modules {
+        app.folded.remove(":" + module_name(path, review.rules))
+      }
       let mut dir = dirname(path)
       while dir != "" {
         app.folded.remove(dir)
@@ -101,7 +107,16 @@ fn pick_file(
         "history"
       } else if is_index() || !file.pending() {
         "index"
-      } else if !changed && file.partial() && previous == "index" {
+      } else if file.partial() &&
+        (
+          (!changed && previous == "index") ||
+          (
+            changed &&
+            review.cursor.tab == app.tab &&
+            review.cursor.path == path &&
+            review.cursor.kind == "index"
+          )
+        ) {
         "index"
       } else {
         "work"
@@ -122,7 +137,13 @@ fn pick_file(
 ///|
 fn ordered_visible() -> Array[Change] {
   let files = visible_files()
-  if app.flat {
+  if review.modules {
+    let ordered = []
+    for _, items in module_groups(files) {
+      ordered.append(items[:])
+    }
+    ordered
+  } else if app.flat {
     files.sort_by((a, b) => a.path.to_lower().lexical_compare(b.path.to_lower()))
     files
   } else {
@@ -179,12 +200,20 @@ fn toggle_seen() -> Unit {
   if !reader.files.is_empty() || app.focus == "" || app.loading {
     return
   }
-  let key = review_key(app.focus)
-  if app.seen.get_or_default(app.focus, false) {
+  let key = version_key(app.focus, app.kind)
+  if side_reviewed(app.focus, app.kind) {
     app.reviewed.remove(key)
+    review.blocks.remove(block_key(app.kind))
   } else {
-    app.reviewed[key] = file_stamp(app.focus)
+    app.reviewed[key] = version_stamp(app.focus, app.kind)
+    review.blocks[block_key(app.kind)] = review.ids
   }
+  store_blocks()
+  finish_marks()
+}
+
+///|
+fn finish_marks() -> Unit {
   // 仅持久化每个仓库最近的审阅标记，不保存代码内容。
   if app.reviewed.length() > 12000 {
     let keys = app.reviewed.keys().to_array()
@@ -194,7 +223,7 @@ fn toggle_seen() -> Unit {
   }
   save(branch_key("reviewed", app.repo), Json(app.reviewed).stringify())
   update_seen()
-  if app.filter == "unseen" {
+  if ["again", "fresh", "done", "unseen"].contains(app.filter) {
     choose_visible(app.focus, reveal=true)
   } else {
     render_tree()
@@ -213,7 +242,13 @@ fn clear_filter() -> Unit {
 fn choose_commit(id : String, preserve~ : Bool = false) -> Unit {
   app.serial += 1
   end_reader()
-  let prior = if preserve { app.focus } else { app.log_path }
+  let prior = if preserve {
+    app.focus
+  } else if app.log_path == "" && review.cursor.oid == id {
+    review.cursor.path
+  } else {
+    app.log_path
+  }
   app.selected = id
   app.changes = []
   app.focus = ""
@@ -303,6 +338,12 @@ fn fetch_log(more~ : Bool = false, preserve~ : Bool = false) -> Unit {
       }
       let id = if preserve && entries.any(rev => rev.id == former) {
         former
+      } else if !preserve &&
+        review.cursor.tab == "history" &&
+        app.query == "" &&
+        app.log_path == "" &&
+        entries.any(rev => rev.id == review.cursor.oid) {
+        review.cursor.oid
       } else if entries.is_empty() {
         ""
       } else {
@@ -331,6 +372,7 @@ fn switch_tab(tab : String) -> Unit {
   end_reader()
   let previous = app.focus
   app.tab = tab
+  review.pending = false
   app.epoch += 1
   app.log_serial += 1
   app.log_loading = false
@@ -409,7 +451,16 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
     app.log_path = ""
     app.query = ""
     app.focus = ""
-    switch_tab("work")
+    init_review()
+    switch_tab(
+      if review.cursor.tab == "history" && !merging() && snap.head != "" {
+        "history"
+      } else if review.cursor.tab == "index" && !merging() {
+        "index"
+      } else {
+        "work"
+      },
+    )
     return
   }
   if reason == "commit" {

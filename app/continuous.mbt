@@ -40,8 +40,13 @@ fn read_directory(folder : String) -> Unit {
   if files.is_empty() {
     return
   }
+  review_files(files, if folder == "" { "当前列表" } else { folder })
+}
+
+///|
+fn review_files(files : Array[Change], title : String) -> Unit {
   reader.selected.clear()
-  open_reader(files, if folder == "" { "当前列表" } else { folder })
+  open_reader(files, title)
 }
 
 ///|

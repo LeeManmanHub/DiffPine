@@ -401,6 +401,80 @@ namespace DiffPine
             Repository.Clone(root,destination);
             Check(new Repository(destination).Refresh().head==snap.head && !File.Exists(Path.Combine(destination,"note.txt")), "只克隆提交内容");
             Reject(()=>Repository.Clone(root,destination),"目标目录");
+            CheckpointCases(path);
+        }
+
+        // 整个演练使用临时仓库和独立的测试数据目录。
+        private static void CheckpointCases(string path)
+        {
+            var original = Read(path);
+            string mark = snap.stamps[path];
+            var time = File.GetLastWriteTimeUtc(Full(path));
+            File.SetLastWriteTimeUtc(Full(path),time.AddSeconds(1));
+            Check(repo.Refresh().stamps[path] == mark, "只改变时间不作废内容审阅");
+            Put(path,original.Replace("新甲","新丙"));
+            File.SetLastWriteTimeUtc(Full(path),time);
+            Check(repo.Refresh().stamps[path] != mark,"同大小、同时间的文件改动会触发复查");
+            Put(path,original);
+            snap = repo.Refresh();
+            var index = cli.Read("ls-files","--stage");
+            var create = Req("pointCreate");
+            create.context = 32;
+            create.paths = new[] { "note.txt" };
+            create.message = "开发前";
+            repo.Dispatch(create);
+            var dir = Directory.GetDirectories(Path.Combine(Git.Data, "Checkpoints"))[0];
+            string first = Path.GetFileName(Directory.GetDirectories(dir).Single());
+            Check(!Engine.Codec().Deserialize<Point>(File.ReadAllText(Path.Combine(dir,first,"point.json"))).entries.ContainsKey("note.txt"), "检查点排除规则");
+            Put(path, original.Replace("新甲","第一处").Replace("更新","第二处"));
+            Put("note.txt","保留");
+            Put("模块 A/新建.txt","新增");
+            snap = repo.Refresh();
+            create.token = snap.token;
+            create.message = "第二版";
+            repo.Dispatch(create);
+            var second = Directory.GetDirectories(dir).Select(Path.GetFileName).Single(x => x != first);
+            var compare = Req("pointCompare");
+            compare.source = first;
+            compare.target = second;
+            var pair = repo.Dispatch(compare);
+            var data = Engine.Codec().Serialize(pair);
+            Check(data.Contains("新建.txt") && data.Contains("更新.txt") && !data.Contains("note.txt"), "两次检查点比较");
+            var diff = Req("pointDiff",path);
+            diff.ticket = (string)pair.GetType().GetProperty("ticket").GetValue(pair);
+            Check(!((Preview)repo.Dispatch(diff)).canRestore,"历史对比只读");
+            compare.target = "";
+            Func<string> ticket = () => {
+                compare.token = snap.token;
+                var state = repo.Dispatch(compare);
+                return (string)state.GetType().GetProperty("ticket").GetValue(state);
+            };
+            diff.ticket = ticket();
+            var view = (Preview)repo.Dispatch(diff);
+            Check(view.canHunk && view.text.Contains("第一处"),"读取工作区与检查点差异");
+            var block = Req("pointRestore",path,"block");
+            block.ticket = diff.ticket;
+            block.version = view.version;
+            Run(block);
+            Check(Read(path) == original.Replace("更新","第二处"), "恢复单个区块保留其他修改");
+            var folder = Req("pointRestore",path);
+            folder.paths = new[] {path,"模块 A/新建.txt"};
+            folder.ticket = ticket();
+            Reject(() => Run(folder), "需要确认");
+            folder.confirmDelete = true;
+            Put(path,"外部改动");
+            Reject(() => Run(folder), "项目已经改变");
+            Check(Read(path) == "外部改动" && File.Exists(Full("模块 A/新建.txt")), "过期比较不会覆盖文件");
+            snap = repo.Refresh();
+            folder.token = snap.token;
+            folder.ticket = ticket();
+            Run(folder);
+            Check(Read(path) == original && !File.Exists(Full("模块 A/新建.txt")) && Read("note.txt") == "保留", "目录恢复与排除");
+            Check(cli.Read("ls-files","--stage") == index, "检查点不会改变索引");
+            var drop = Req("pointDelete");
+            drop.paths = new[] {first};
+            repo.Dispatch(drop);
+            Check(Directory.GetDirectories(dir).Length == 1, "只清理指定记录");
         }
 
         public static int Main()
