@@ -100,3 +100,14 @@ test "binary, empty file and clean tree" {
   assert_true(parse_log("").is_empty())
   assert_true(parse_changes("").is_empty())
 }
+
+///|
+test "index deletion and untracked reappearance share one row" {
+  let files = parse_status(
+    ["D  src/index.vue", "?? src/index.vue", ""].join(nul),
+  )
+  assert_eq(files.length(), 1)
+  assert_true(files[0].partial())
+  assert_eq(files[0].kind(false), "?")
+  assert_eq(files[0].kind(true), "D")
+}

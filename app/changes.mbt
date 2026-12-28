@@ -50,6 +50,7 @@ fn Change::kind(self : Change, index : Bool) -> String {
 fn parse_status(raw : String) -> Array[Change] {
   let fields = raw.split(nul).to_array()
   let files : Array[Change] = []
+  let deleted : Map[String, Int32] = {}
   let mut i = 0
   while i < fields.length() {
     let line = fields[i].to_owned()
@@ -64,6 +65,15 @@ fn parse_status(raw : String) -> Array[Change] {
     if (x == "R" || x == "C" || y == "R" || y == "C") && i < fields.length() {
       old = fields[i].to_owned()
       i += 1
+    }
+    if x == "D" {
+      deleted[path] = files.length()
+    }
+    if x == "?" {
+      if deleted.get(path) is Some(pos) {
+        files[pos] = { path, old, x: "D", y: "?", }
+        continue
+      }
     }
     files.push({ path, old, x, y, })
   }

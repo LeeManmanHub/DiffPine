@@ -5,6 +5,7 @@
 /release/
 /.qa/
 /artifacts/
+**/pkg.generated.mbti
 .idea/
 .vscode/
 *.user
