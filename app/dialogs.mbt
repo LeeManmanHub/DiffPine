@@ -219,7 +219,7 @@ fn settings() -> Unit {
     "settings",
     "显示与快捷键",
     out.to_string(),
-    footer="<small>DiffPine 0.7.1　·　MoonBit / Windows x64</small>\{button("dismiss","","完成","",cls="primary")}",
+    footer="<small>DiffPine 0.7.2　·　MoonBit / Windows x64</small>\{button("dismiss","","完成","",cls="primary")}",
   )
 }
 

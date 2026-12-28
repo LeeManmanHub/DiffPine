@@ -209,7 +209,7 @@ body:not([data-page=welcome]) .desk { container: workspace / inline-size; }
 .row, .log-item, .commit-pair .btn { border-radius: 11px; }
 .row.active, .log-item.active { background: var(--pill); box-shadow: var(--lift); }
 .row, .log-item, .recent { transition: background .14s,box-shadow .16s; }
-.row.active .file-name { font-weight: 600; color: var(--accent); }
+.row.active .file-name { font-weight: 600; }
 .directory .file-name > .i { color: var(--faded); fill: #6e9eb51f; }
 .file-toolbar, .revision-info { background: linear-gradient(165deg,var(--bg),var(--panel)); }
 .section-title, .file-toolbar { min-height: 53px; }

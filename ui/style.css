@@ -24,6 +24,9 @@
   --danger-bg: #ffeff1;
   --warning: #935d15;
   --warning-bg: #fff2d8;
+  --git-add: #087442;
+  --git-delete: #be3042;
+  --git-modify: #155db4;
   --info: #3568ae;
   --info-bg: #e8f0fc;
   --mono: 'Cascadia Mono', Consolas, 'Microsoft YaHei UI', monospace;
@@ -51,6 +54,9 @@
   --danger-bg: #462632;
   --warning: #f0c077;
   --warning-bg: #43351f;
+  --git-add: #6ee6a2;
+  --git-delete: #ff929b;
+  --git-modify: #8bc4ff;
   --info: #90baff;
   --info-bg: #203652;
   --shadow: 0 12px 65px #0008;
@@ -163,9 +169,16 @@ body:not([data-page=history]) #history, [data-page=history] #composer, body:not(
 .seen { color: var(--accent); }
 .seen .i { width: 13px; height: 13px; stroke-width: 2.7; }
 .status { flex: none; width: 17px; height: 17px; display: inline-flex; align-items: center; justify-content: center; font: 600 11px/1 var(--mono); border-radius: 4px; background: var(--soft); color: var(--faded); }
-.st-M, .st-T { background: var(--info-bg); color: var(--info); }
-.st-A, .st-new { background: var(--accent-bg); color: var(--accent); }
-.st-D, .st-U { color: var(--danger); background: var(--danger-bg); }
+/* 文件名沿用当前视图的 Git 徽标，选中、勾选与主题强调色不改变状态色。 */
+.st-A, :is(.file-name,.plan-file,.point-file):has(> .st-A) > .truncate, .commit-list .st-A + span { color: var(--git-add); }
+.st-D, :is(.file-name,.plan-file,.point-file):has(> .st-D) > .truncate, .commit-list .st-D + span { color: var(--git-delete); }
+.st-M, :is(.file-name,.plan-file,.point-file):has(> .st-M) > .truncate, .commit-list .st-M + span { color: var(--git-modify); }
+.st-A { background: color-mix(in srgb,var(--git-add) 12%,var(--bg)); }
+.st-D { background: var(--danger-bg); }
+.st-M { background: var(--info-bg); }
+.st-T { background: var(--info-bg); color: var(--info); }
+.st-new { background: var(--accent-bg); color: var(--accent); }
+.st-U { color: var(--danger); background: var(--danger-bg); }
 .st-R, .st-C { color: #9168c9; background: #925ad91a; }
 .partial { font-size: 10px; color: var(--warning); background: var(--warning-bg); padding: 0 4px; border-radius: 3px; flex: none; }
 #composer { flex: none; border-top: 1px solid var(--line); padding: 13px 15px 15px; }

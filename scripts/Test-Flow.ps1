@@ -20,7 +20,7 @@ $native = (Get-ChildItem -LiteralPath "$root/native" -Filter '*.cs' | Where-Obje
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /utf8output /codepage:65001 /platform:x64 /define:TEST /target:exe /r:System.Web.Extensions.dll "/out:$work/flow.exe" @native (Join-Path $root 'tests/FlowHost.cs')
 if ($LASTEXITCODE) { throw '同步流程测试编译失败。' }
-$app = if ($Preview) { "$root/.qa/preview/DiffPine" } elseif ($SideBySide) { "$root/release/0.7.1/DiffPine" } else { "$root/release/DiffPine" }
+$app = if ($Preview) { "$root/.qa/preview/DiffPine" } elseif ($SideBySide) { "$root/release/0.7.2/DiffPine" } else { "$root/release/DiffPine" }
 Copy-Item -LiteralPath "$app/DiffPineCore.dll" -Destination $work
 & node "$root/tests/flow.cjs" $module $work "$app/ui" $mode
 if ($LASTEXITCODE) { throw "流程测试失败，样例保留在 $work" }
