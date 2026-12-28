@@ -54,7 +54,7 @@ test "same filename in distinct folders" {
   assert_eq(tree.dirs["src"].seen, 1)
   assert_eq(tree.dirs["src"].dirs["a"].check(), "on")
   assert_eq(tree.dirs["src"].dirs["b"].check(), "off")
-  assert_eq(tree.dirs["src2"].check(), "mixed")
+  assert_eq(tree.dirs["src2"].check(), "on")
   assert_false(belongs("src2/index.vue", "src"))
   assert_eq(tree.ordered()[0].path, "src/a/index.vue")
   assert_eq(dirname("src/index.vue"), "src")
@@ -69,7 +69,7 @@ test "conflicts are never selectable" {
   )
   assert_eq(tree.conflicts, 3)
   assert_eq(tree.check(), "locked")
-  assert_eq(tree.staged, 0)
+  assert_eq(tree.selected, 0)
 }
 
 ///|

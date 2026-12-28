@@ -139,13 +139,16 @@ namespace DiffPine
         // 操作真正的按钮，再从样例仓库独立读取 HEAD、索引和磁盘。
         private async Task WriteChecks()
         {
+            await Press("block-menu", "0");
             await Press("hunk", "0");
             await WaitFor("document.querySelector('.file.active .partial') && document.querySelectorAll('.hunk').length===1", "staged only the first block");
             VerifyCheck(fixture.Read("show", ":" + Sample).Contains("ref(25)") && !fixture.Read("show", ":" + Sample).Contains("SearchBar"), "index has only the chosen hunk");
             await Press("kind", "index");
             await WaitFor("document.querySelector('.diff-scroll')?.innerText.includes('ref(25)')", "switch to staged half");
+            await Press("block-menu", "0");
             await Press("hunk", "0");
             await WaitFor("document.querySelectorAll('.hunk').length===2 && !document.querySelector('.file.active .partial')", "unstage from staged preview");
+            await Press("block-menu", "1");
             await Press("drop-hunk", "1");
             await WaitFor("document.querySelector('dialog[open] [data-action=confirm]')", "requires confirmation for discarded hunk");
             await Press("confirm");
@@ -163,7 +166,7 @@ namespace DiffPine
             await Input("filter", "orders/index.vue");
             await WaitFor("document.querySelectorAll('.file').length===1", "full path filter distinguishes same leaf names");
             await Press("toggle-dir", "");
-            await WaitFor("document.querySelector('.file.active .check.on') && document.querySelector('#composer').innerText.includes('4 个')", "filtered folder stages only matching files");
+            await WaitFor("document.querySelector('.file.active .check.on') && document.querySelector('#composer').innerText.includes('4 个')", "filtered folder selects only matching files");
             await Input("message","feat(订单): 提交列表筛选");
             await Press("commit");
             await WaitFor("document.querySelectorAll('.commit-list>div').length===4 && document.querySelector('.commit-list').innerText.includes('仅已暂存部分')","confirmation includes filtered-out staged files");
@@ -184,11 +187,15 @@ namespace DiffPine
             await Press("confirm");
             await WaitFor("document.body.dataset.page==='work' && document.querySelector('#toast').innerText.includes('已撤销') && document.querySelector('#diff-scroll')","undo through confirmation");
             VerifyCheck(fixture.Read("rev-parse","HEAD").Trim()==head && File.ReadAllText(sample)==working && fixture.Read("show",":"+Sample)==working,"local undo kept index and worktree");
-            await Press("toggle-dir","");
+            await Press("select", Other);
+            await WaitFor("document.querySelector('.file.active .partial') && document.querySelector('#diff-scroll')","pick partially staged file");
+            await Press("file-menu");
+            await Press("menu-stage");
             await WaitFor("document.querySelector('dialog[open] [data-action=confirm]')", "partial stage warning");
             await Press("confirm");
-            await WaitFor("document.querySelector('.section-title .check.on') && document.querySelector('#diff-scroll')","selected all on disk");
-            await WaitFor("document.querySelector('.file [data-value=\\\"docs/审阅步骤.md\\\"]') && !document.querySelector('.fresh-file')","confirmed selection included the new document");
+            await WaitFor("!document.querySelector('.file.active .partial') && document.querySelector('#diff-scroll')","explicitly stage remaining changes");
+            await Press("toggle-dir","");
+            await WaitFor("document.querySelector('.section-title .check.on') && document.querySelector('.fresh-file')","selected new document without staging");
             await Input("message", "test(样例): 验证反向提交");
             await Press("commit");
             await Press("confirm");
@@ -206,12 +213,14 @@ namespace DiffPine
             await Press("revision",submitted);
             await WaitFor("document.querySelector('.log-item.active').dataset.value==='" + submitted + "' && document.querySelector('#diff-scroll')", "choose older revision");
             await Press("select",Sample);
-            await WaitFor("document.querySelector('.file.active .file-name').dataset.value==='" + Sample + "' && document.querySelector('[data-action=restore]')", "pick historic file");
-            await Press("restore");
+            await WaitFor("document.querySelector('.file.active .file-name').dataset.value==='" + Sample + "' && document.querySelector('[data-action=file-menu]') && document.querySelector('#diff-scroll')", "pick historic file");
+            await Press("file-menu");
+            await Press("menu-restore");
             await Press("confirm");
             await WaitFor("document.body.dataset.page==='work' && document.querySelector('#diff-scroll') && document.querySelectorAll('.file').length===1","restored historical file to worktree");
             VerifyCheck(File.ReadAllText(sample)==working && fixture.Read("show",":"+Sample)==original,"restoring did not change index");
-            await Press("restore");
+            await Press("file-menu");
+            await Press("menu-restore");
             await Press("confirm");
             await WaitFor("document.querySelector('#review').innerText.includes('工作区干净')", "discard file from worktree");
             VerifyCheck(File.ReadAllText(sample)==original, "discard file restored content");
@@ -263,7 +272,8 @@ namespace DiffPine
                 await Press("layout","split");
                 await WaitFor("document.querySelectorAll('.pair').length > 1","split lines");
                 await Screenshot("split");
-                await Press("seen");
+                await Press("file-menu");
+                await Press("menu-seen");
                 await WaitFor("document.querySelector('.file.active .seen')", "mark reviewed");
                 await Press("tab","history");
                 await WaitFor("document.querySelectorAll('.log-item').length === 3 && document.querySelector('#diff-scroll')","loaded history");

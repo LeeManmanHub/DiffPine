@@ -1,12 +1,6 @@
 ///|
-/// 右键只操作指针下的路径，不改变当前预览或勾选状态。@author liy
-fn tree_menu(data : String) -> Unit {
-  let parts = data.split(@gitcore.nul).to_array()
-  guard app.tab == "work" && app.dialog == "" && parts.length() == 2 else {
-    return
-  }
-  let path = parts[0].to_owned()
-  let first = parts[1].to_owned()
+/// 忽略规则只提供给工作区，提交预览与历史不能隐式改动规则。@author liy
+fn ignore_menu(out : StringBuilder, path : String, first : String) -> Unit {
   let folder = first != ""
   let disabled_reason = if read_only() {
     "当前仓库只读"
@@ -21,10 +15,6 @@ fn tree_menu(data : String) -> Unit {
   } else {
     ""
   }
-  let out = StringBuilder()
-  out.write_string(
-    "<div class='menu-label' title='\{h(path)}'>\{h(path)}</div>",
-  )
   out.write_string(
     button(
       if folder {
@@ -57,10 +47,6 @@ fn tree_menu(data : String) -> Unit {
       )
     }
   }
-  out.write_string(
-    "<hr>" + button("copy-path", "copy", "复制相对路径", "", data=path),
-  )
-  put("tree-menu", out.to_string())
 }
 
 ///|

@@ -183,57 +183,17 @@ fn render_patch(
         )
       }
       if !browsing {
-        out.write_string(
-          button(
-            "block-seen",
-            if seen {
-              "check-circle"
-            } else {
-              "circle"
-            },
-            if seen {
-              "已阅"
-            } else {
-              "标为已阅"
-            },
-            "切换区块审阅 " + (i + 1).to_string(),
-            data=i.to_string(),
-            cls="block-mark" + active(seen),
-          ),
-        )
-      }
-      if !browsing && preview.canHunk && !read_only() {
-        let idx = i.to_string()
-        let staged = app.kind == "index"
         out.write_string("<div class='tools end'>")
-        if !staged {
-          out.write_string(
-            button(
-              "drop-hunk",
-              "undo",
-              "丢弃此块",
-              "备份后仅丢弃此区块",
-              data=idx,
-              cls="danger-text",
-            ),
-          )
+        if seen {
+          out.write_string("<span class='block-mark active'>已阅</span>")
         }
         out.write_string(
           button(
-            "hunk",
-            if staged {
-              "minus"
-            } else {
-              "plus"
-            },
-            if staged {
-              "取消暂存此块"
-            } else {
-              "暂存此块"
-            },
+            "block-menu",
+            "more",
             "",
-            data=idx,
-            cls="stage-link",
+            "区块操作 " + (i + 1).to_string(),
+            data=i.to_string(),
           ),
         )
         out.write_string("</div>")
@@ -331,86 +291,19 @@ fn file_toolbar(out : StringBuilder, file : Change) -> Unit {
   out.write_string(
     "<div class='file-toolbar'>\{file_icon(file.path)}<div class='breadcrumb' title='\{h(file.path)}'>\{dir}<b>\{h(filename(file.path))}</b></div>",
   )
-  out.write_string(
-    button(
-      "copy-file",
-      "copy",
-      "",
-      "复制相对路径 · \{shortcut("copy-full")} 复制完整路径",
-    ),
-  )
-  out.write_string(
-    button(
-      "reveal",
-      "folder-open",
-      "",
-      "在资源管理器中定位  \{shortcut("reveal")}",
-    ),
-  )
-  if !is_past() {
-    out.write_string(
-      button("file-history", "history", "", "只看这个文件的提交历史"),
-    )
-  }
   out.write_string("<div class='tools end'>")
-  if app.preview.canRestore && !read_only() {
-    let title = if is_past() {
-      if file.x == "D" {
-        "恢复删除前版本"
-      } else {
-        "还原此版本"
-      }
-    } else {
-      "丢弃改动"
-    }
+  if seen {
     out.write_string(
-      button(
-        "restore",
-        "undo",
-        title,
-        "先备份当前文件，只更改工作区",
-        cls="danger-text",
-      ),
-    )
-  }
-  if !is_past() && !read_only() {
-    let index = app.kind == "index"
-    out.write_string(
-      button(
-        "stage-one",
-        if index {
-          "minus"
-        } else {
-          "plus"
-        },
-        if index {
-          "取消暂存"
-        } else if is_untracked(file) {
-          "添加到 Git"
-        } else {
-          "暂存文件"
-        },
-        "",
-        cls="outlined",
-      ),
+      "<span class='reviewed-file'>\{icon("check-circle")}已审阅</span>",
     )
   }
   out.write_string(
     button(
-      "seen",
-      if seen {
-        "check-circle"
-      } else {
-        "circle"
-      },
-      if seen {
-        "已审阅"
-      } else {
-        "标为已阅"
-      },
-      "切换审阅状态  \{shortcut("seen")}",
-      cls="outlined mark-seen" + active(seen),
-      off=app.loading,
+      "file-menu",
+      "more",
+      "",
+      "文件操作 · 也可以右键文件",
+      data=file.path,
     ),
   )
   out.write_string("</div></div>")
@@ -584,7 +477,7 @@ fn render_review() -> Unit {
       } else if is_index() {
         out.write_string(
           empty(
-            "box", "暂存区为空", "在工作区勾选文件或暂存差异块，再回来检查提交内容。",
+            "box", "还没有勾选文件", "在工作区勾选文件或暂存差异块，再回来检查提交内容。",
           ),
         )
         out.write_string(

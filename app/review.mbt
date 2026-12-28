@@ -68,6 +68,8 @@ fn block_key(kind : String) -> String {
 fn version_key(path : String, kind : String) -> String {
   if app.tab == "work" && kind == "index" {
     "work-index:" + path
+  } else if is_index() && kind == "work" {
+    "preview-work:" + path
   } else {
     review_key(path)
   }

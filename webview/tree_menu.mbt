@@ -15,23 +15,35 @@ fn hide_tree_menu() -> Unit {
 ///|
 fn open_tree_menu(e : Event) -> Unit {
   hide_tree_menu()
-  if body().data("page") != "work" || by_id("dialog").flag("open") {
+  if body().data("page") == "welcome" || by_id("dialog").flag("open") {
     return
   }
-  let row = e.target().closest("#explorer .row:not(.module-title)")
+  let row = e
+    .target()
+    .closest(
+      "#explorer .row:not(.module-title), .file-toolbar, #diff-scroll .hunk",
+    )
   guard row.exists() else { return }
-  let item = row.find(".file-name")
+  let item = row.find(
+    ".file-name, [data-action=file-menu], [data-action=block-menu]",
+  )
   guard item.exists() else { return }
   e.prevent()
   let menu = by_id("tree-menu")
-  send(
-    "tree-menu",
-    value=item.data("value") +
-      String::make(1, (0).unsafe_to_char()) +
-      row.data("first"),
-  )
+  if item.data("action") == "block-menu" {
+    send("block-menu", value=item.data("value"))
+  } else {
+    send(
+      "tree-menu",
+      value=item.data("value") +
+        String::make(1, (0).unsafe_to_char()) +
+        row.data("first"),
+    )
+  }
   guard menu.find("button").exists() else { return }
-  row.toggle("menu-target", true)
+  if row.matches(".row") {
+    row.toggle("menu-target", true)
+  }
   menu.set_flag("hidden", false)
   let keyboard = e.number("clientX") == 0.0 && e.number("clientY") == 0.0
   let x = if keyboard {
@@ -74,7 +86,9 @@ fn menu_key(e : Event) -> Bool {
       }
     }
   } else if key == "Escape" || key == "Tab" {
-    let target = by_id("explorer").find(".menu-target .file-name")
+    let target = body().find(
+      ".menu-target .file-name, .file-toolbar [data-action=file-menu]",
+    )
     hide_tree_menu()
     if key == "Escape" {
       e.prevent()

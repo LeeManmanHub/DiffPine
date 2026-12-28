@@ -11,6 +11,13 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
     await waitFor(() => true);
     if (mode('problem')) { throw Error(text('dialog')); }
   };
+  const menu = element => {
+    element.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:250,clientY:220}));
+  };
+  const mark = async () => {
+    click('file-menu');
+    await step('menu-seen');
+  };
   const readIndex = () => git('show', ':' + orders);
   const disk = () => fs.readFileSync(path.join(repo, orders), 'utf8');
   const [base, current] = [readIndex(), disk()];
@@ -23,15 +30,15 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
   await waitFor(() => true);
   check(w.document.querySelectorAll('.feed details').length === 3, 'Ctrl 多选连续阅读');
   await step('select',users);
-  click('seen');
-  check(get('.mark-seen.active') && !get('.row.file.active .seen'), '仅读完未暂存部分不计入整个文件');
+  await mark();
+  check(get('.reviewed-file') && !get('.row.file.active .seen'), '仅读完未暂存部分不计入整个文件');
   await step('kind','index');
-  check(!get('.mark-seen.active'), '已暂存版本独立待审');
-  click('seen');
+  check(!get('.reviewed-file'), '已暂存版本独立待审');
+  await mark();
   check(!!get('.row.file.active .seen'), '两个版本均审阅后计入文件夹进度');
-  click('seen');
+  await mark();
   await step('kind','work');
-  click('seen');
+  await mark();
   await step('select',orders);
   const pair = async () => {
     click('pick-line','-6');
@@ -50,10 +57,10 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
   click('dismiss');
   await step('all-staged');
   await step('select',users);
-  click('seen');
+  await mark();
   fs.appendFileSync(path.join(repo,users),'\n<!-- 仅工作区修改 -->\n','utf8');
   await step('refresh');
-  check(text('.mark-seen').trim() === '已审阅','工作区修改保留提交预览的已阅标记');
+  check(text('.reviewed-file').trim() === '已审阅','工作区修改保留提交预览的已阅标记');
   click('settings');
   click('shortcuts');
   click('shortcut-set','seen');
@@ -90,18 +97,20 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
     '只推送一次提交并保留剩余工作区改动');
   // 再编辑同一文件，只让受影响的区块重新待审。
   await step('select',orders);
-  await step('seen');
+  await mark();
   const blocks = () => w.document.querySelectorAll('#diff-scroll .block-mark.active').length;
   check(blocks()===3, '整文件标记同步到三个区块');
   fs.writeFileSync(path.join(repo,orders),current.replace('ref(25)','ref(39)'),'utf8');
   await step('refresh');
-  check(blocks()===2 && !get('.mark-seen.active'), '二轮修改后仅变化区块失效');
+  check(blocks()===2 && !get('.reviewed-file'), '二轮修改后仅变化区块失效');
   click('pending-blocks');
   check(w.document.querySelectorAll('#diff-scroll .hunk').length===1 && text('#diff-scroll').includes('39'),'只看待审区块');
   click('pending-blocks');
   click('review-hub');
   await step('delta','again');
   check(!!get('[data-action=select][data-value="'+orders+'"]') && w.document.querySelectorAll('[data-action=select]').length===1, '只列出上次审阅后修改的文件');
+  menu(get('#diff-scroll .hunk[data-block="0"]'));
+  check(text('#tree-menu').includes('此块标为已阅') && text('#tree-menu').includes('暂存此块'), '区块右键提供独立审阅与暂存');
   await step('block-seen','0');
   check(!get('[data-action=select]'), '审阅最后一个块后自动移出待复查范围');
   await step('reset-filter');
@@ -148,32 +157,46 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
   const staged = () => git('-c','core.quotepath=false','diff','--cached','--name-only');
   check(!row(artifact) && row(candidate) && row(orders) && text('.untracked-link').includes('疑似产物1'),
     '默认改动区显示普通新文件，单独收起产物');
-  await step('select',candidate);
-  check(text('[data-action=stage-one]')==='添加到 Git' && !staged().includes(candidate), '预览新文件不会自动暂存');
-  click('toggle-dir','');
-  check(mode('confirm') && text('dialog').includes(candidate) && !text('dialog').includes(artifact) && !staged().includes(candidate),
-    '批量暂存先核对清单，跳过疑似产物');
-  click('dismiss');
-  await step('stage-one');
-  check(staged().includes(candidate) && !staged().includes(artifact) && text('.file.active .status')==='A','手动添加到 Git 后仍留在原位置');
-  await step('toggle-file',candidate);
-  check(!staged().includes(candidate) && row(candidate) && fs.existsSync(path.join(repo,candidate)), '取消暂存保留新文件及其工作区入口');
+  const chosen = file => row(file).closest('.row').querySelector('.check').getAttribute('aria-checked')==='true';
+  const right = async (file,action) => {
+    menu(row(file));
+    await step(action,file);
+  };
+  const addedText = () => git('show',':'+candidate);
+  await step('select',orders);
+  check(!get('[data-action=stage-one]') && !get('.file-toolbar [data-action=seen]') && !staged().includes(candidate), '文件操作移到菜单，预览不改变暂存区');
+  await right(candidate,'menu-seen');
+  check(row(candidate).querySelector('.seen') && text('.file-toolbar').includes('index.vue'), '右键另一行只标记该文件，不切换当前预览');
+  await right(candidate,'menu-seen');
+  check(!row(candidate).querySelector('.seen'),'右键撤销已阅');
+  await step('toggle-dir','');
+  check(chosen(orders) && chosen(candidate) && !staged().includes(candidate) && !staged().includes(artifact),'全选只改变提交清单，不写入索引');
+  await step('toggle-dir','');
   await step('toggle-file',orders);
   fill('message','test: 单独提交已跟踪文件');
   click('commit');
   check(text('dialog').includes('1 个未跟踪文件不会提交') && text('dialog').includes(path.basename(candidate)) &&
-    !text('.commit-list').includes(candidate) && !text('dialog').includes(artifact), '提交提醒未加入的新文件，排除产物与未暂存内容');
+    !text('.commit-list').includes(candidate) && !text('dialog').includes(artifact), '未跟踪文件未选入时保留漏提交提醒');
   click('dismiss');
-  click('toggle-dir','');
-  check(mode('confirm') && text('dialog').includes(candidate), '批量勾选只剩一个新文件时也需要确认');
-  await step('confirm');
-  check(staged().includes(orders) && staged().includes(candidate) && !staged().includes(artifact),'确认后全选仅暂存主树内的文件');
+  await right(candidate,'menu-stage');
+  check(staged().includes(candidate) && chosen(candidate) && text('.file-toolbar').includes('index.vue'),'右键添加到 Git 默认选中，当前预览不变');
+  const blob = git('rev-parse',':'+candidate);
+  await step('toggle-file',candidate);
+  check(!chosen(candidate) && row(candidate).querySelector('.st-A') && git('rev-parse',':'+candidate)===blob,
+    '取消勾选仍保留 A 和原始暂存对象');
+  await step('refresh');
+  check(!chosen(candidate) && staged().includes(candidate), '刷新保持已排除的暂存项');
+  await step('tab','index');
+  check(row(orders) && !row(candidate) && text('.file-toolbar').includes('index.vue'),'预览只显示已选的工作区版本');
+  await step('tab','work');
+  await step('toggle-dir','');
+  check(chosen(candidate) && chosen(orders) && !staged().includes(orders),'全选仍然不自动暂存已跟踪文件');
   await step('toggle-file',candidate);
   await step('browse-new');
-  check(text('#range-warning').includes('改动区已有') && text('.file').includes('Order.class') && text('.review-progress').includes('0 / 1'),
+  check(text('#range-warning').includes('列表外已有') && text('.file').includes('Order.class') && text('.review-progress').includes('0 / 1'),
     '疑似产物独立显示及计数，保留暂存范围提醒');
   click('toggle-file',artifact);
-  check(mode('confirm') && text('dialog').includes(artifact) && !staged().includes(artifact),'疑似产物暂存前必须明确确认');
+  check(mode('confirm') && text('dialog').includes(artifact) && !staged().includes(artifact),'疑似产物选入前必须明确确认');
   click('dismiss');
   click('file-rules');
   fill('keep-path','Order.class');
@@ -183,23 +206,33 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
   fill('keep-path','');
   await step('save-file-rules');
   check(!row(artifact) && row(candidate), '恢复规则后只收起疑似产物');
-  await step('commit');
-  await step('confirm');
-  check(!git('-c','core.quotepath=false','show','--format=','--name-only','HEAD').includes(candidate) && row(candidate) && !row(artifact) &&
-    git('-c','core.quotepath=false','ls-files','--others','--exclude-standard').includes(candidate), '实际提交后未添加的新文件仍在主树中');
-  await step('toggle-file',candidate);
-  check(staged().includes(candidate) && !staged().includes(artifact) && row(candidate), '从树中直接勾选新文件加入暂存');
-  fill('message','test: 提交已添加的新文件');
   click('commit');
-  check(!text('dialog').includes('未跟踪文件不会提交') && text('.commit-list').includes(candidate), '添加后提交清单包含新文件且不再提醒');
+  check(text('dialog').includes('1 个已暂存文件未勾选') && !text('.commit-list').includes(candidate),'确认框提示保留已排除的暂存文件');
   await step('confirm');
-  check(git('-c','core.quotepath=false','show','--format=','--name-only','HEAD').trim()===candidate &&
-    !row(candidate) && !row(artifact) && text('.untracked-link').includes('疑似产物'), '提交只包含手动添加的新文件，保留产物浏览入口');
+  const lastFiles = () => git('-c','core.quotepath=false','show','--format=','--name-only','HEAD').trim();
+  check(!lastFiles().includes(candidate) && lastFiles().includes(orders) && row(candidate) && !chosen(candidate) &&
+    git('rev-parse',':'+candidate)===blob && staged()===candidate,'只提交已勾选文件，排除的新文件仍在真实索引');
+  await right(candidate,'menu-unstage');
+  check(!staged() && row(candidate).querySelector('.fresh-file') && fs.existsSync(path.join(repo,candidate)),'明确右键取消暂存才撤销 Git 添加');
+  await right(candidate,'menu-stage');
+  const inIndex = addedText();
+  fs.appendFileSync(path.join(repo,candidate),'\n仅留在磁盘\n','utf8');
+  fs.appendFileSync(path.join(repo,orders),'\n<!-- 暂存待下轮 -->\n','utf8');
+  await step('refresh');
+  await right(orders,'menu-stage');
+  await step('tab','index');
+  await step('toggle-file',orders);
+  check(!row(orders) && row(candidate) && staged().includes(orders) && addedText()===inIndex,'在提交预览移除其他文件，部分暂存内容不变');
+  fill('message','test: 仅提交新文件暂存部分');
+  click('commit');
+  check(text('.commit-list').includes('仅已暂存部分') && !text('.commit-list').includes(orders),'预览限定暂存版本');
+  await step('confirm');
+  check(lastFiles()===candidate && git('show','HEAD:'+candidate)===inIndex && staged()===orders &&
+    fs.readFileSync(path.join(repo,candidate),'utf8').includes('仅留在磁盘'),'仅提交选中暂存版本，保留其他暂存和工作区修改');
+  await right(orders,'menu-unstage');
+  check(!staged() && !row(artifact) && text('.untracked-link').includes('疑似产物'), '取消暂存后保留产物浏览入口');
 
   // 在本地样例上派发真正的 contextmenu 事件，核对写入、Git 的匹配结果和索引。@author liy
-  const menu = element => {
-    element.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:250,clientY:220}));
-  };
   const ignoreFile = path.join(repo,'.gitignore');
   const rules = () => fs.readFileSync(ignoreFile,'utf8');
   const others = () => git('-c','core.quotepath=false','ls-files','-o','--exclude-standard','-z').split('\0');

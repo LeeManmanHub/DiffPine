@@ -25,33 +25,41 @@ namespace DiffPine
                 req.track, path = req.path ?? "", paths = req.paths ?? new string[0], message = req.message ?? "",
                 query = req.query ?? "", req.skip
             };
-            return Engine.Run(input, (name, data) => {
-                switch (name)
-                {
-                    case "read": return git.Read(Engine.Codec().Deserialize<string[]>(data));
-                    case "write":
-                        var write = Engine.Codec().Deserialize<Invocation>(data);
-                        git.Write(write.args, String.IsNullOrEmpty(write.input) ? null : Git.Strict.GetBytes(write.input));
-                        return "";
-                    case "attempt": return Attempt(Engine.Codec().Deserialize<Invocation>(data));
-                    case "index":
-                        var index = Engine.Codec().Deserialize<Invocation>(data);
-                        foreach (string path in index.paths) { Local(path, true); }
-                        ChangeIndex(req, req.paths.Distinct(StringComparer.Ordinal).Select(p => current.Files[p]),
-                            () => git.Write(index.args, Git.Strict.GetBytes(String.Join("\0", index.paths) + "\0")));
-                        return "";
-                    case "appendIgnore": return AppendIgnore(data);
-                    case "digest": return Git.Digest(data);
-                    case "path": Local(data, false); return "";
-                    case "display": return DisplayRemote(data);
-                    case "sanitize": return CleanNetworkMessage(data);
-                    case "verify": Verify(req, true); return "";
-                    case "verifyMerge": VerifyMerge(req); return "";
-                    case "mergeHead": return OperationValue("MERGE_HEAD");
-                    case "remember": startedMerge = plan; return "";
-                    default: throw new InvalidOperationException("本机调用无效。");
-                }
-            });
+            using (var selection = req.action == "commit" && req.kind == "selected" ? new SelectionIndex(gitDir) : null)
+            {
+                return Engine.Run(input, (name, data) => {
+                    switch (name)
+                    {
+                        case "read": return git.Read(Engine.Codec().Deserialize<string[]>(data));
+                        case "write":
+                            var write = Engine.Codec().Deserialize<Invocation>(data);
+                            git.Write(write.args, String.IsNullOrEmpty(write.input) ? null : Git.Strict.GetBytes(write.input));
+                            return "";
+                        case "attempt": return Attempt(Engine.Codec().Deserialize<Invocation>(data));
+                        case "index":
+                            var index = Engine.Codec().Deserialize<Invocation>(data);
+                            foreach (string path in index.paths) { Local(path, true); }
+                            ChangeIndex(req, req.paths.Distinct(StringComparer.Ordinal).Select(p => current.Files[p]),
+                                () => git.Write(index.args, Git.Strict.GetBytes(String.Join("\0", index.paths) + "\0")));
+                            return "";
+                        case "temporaryIndex":
+                            var call = Engine.Codec().Deserialize<Invocation>(data);
+                            var bytes = String.IsNullOrEmpty(call.input) ? null : Git.Strict.GetBytes(call.input);
+                            return git.Exec(call.args, bytes, write: true, temporaryIndex: selection.FileName).Require().Text;
+                        case "workPath": Local(data, true); return "";
+                        case "appendIgnore": return AppendIgnore(data);
+                        case "digest": return Git.Digest(data);
+                        case "path": Local(data, false); return "";
+                        case "display": return DisplayRemote(data);
+                        case "sanitize": return CleanNetworkMessage(data);
+                        case "verify": Verify(req, true); return "";
+                        case "verifyMerge": VerifyMerge(req); return "";
+                        case "mergeHead": return OperationValue("MERGE_HEAD");
+                        case "remember": startedMerge = plan; return "";
+                        default: throw new InvalidOperationException("本机调用无效。");
+                    }
+                });
+            }
         }
 
         private string Attempt(Invocation call)

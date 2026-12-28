@@ -109,7 +109,9 @@ fn reader_page(offset : Int32) -> Unit {
     let f = reader.files[i]
     let kinds = if is_past() {
       ["history"]
-    } else if is_index() || !f.pending() {
+    } else if is_index() {
+      [preview_kind(f)]
+    } else if !f.pending() {
       ["index"]
     } else if f.partial() {
       ["index", "work"]

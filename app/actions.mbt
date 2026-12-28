@@ -30,7 +30,7 @@ fn stage(files : Array[Change], adding : Bool, bulk~ : Bool = false) -> Unit {
   let paths = selected.map(f => f.path)
   let op = if adding { "stage" } else { "unstage" }
   let start = () => write_git(op, { "paths": Json(paths) })
-  // 目录勾选即使只命中一个新文件，也要核对明确的路径列表。@author liy
+  // 右键暂存目录即使只命中一个新文件，也要核对明确的路径列表。@author liy
   let fresh = selected.filter(is_untracked).length()
   if adding && fresh > 0 && (browsing_artifacts() || bulk) {
     let mut note = if browsing_artifacts() {
@@ -68,32 +68,10 @@ fn stage(files : Array[Change], adding : Bool, bulk~ : Bool = false) -> Unit {
 }
 
 ///|
-fn toggle_file(path : String) -> Unit {
-  for file in scope_files() {
-    if file.path == path {
-      stage([file], !is_index() && file.pending())
-      break
-    }
-  }
-}
-
-///|
-/// 搜索结果中的父目录复选框仅作用于当前可见范围；提交则始终核对全部暂存文件。
-fn toggle_folder(folder : String) -> Unit {
-  let files = visible_files().filter(f => {
-    belongs(f.path, folder) && !f.conflict()
-  })
-  stage(files, !is_index() && files.any(f => f.pending()), bulk=true)
-}
-
-///|
-/// 筛选只改变浏览范围，提交始终取完整索引。按路径计算差集，避免统计折叠状态。
+/// 筛选不更改本次提交选择。按路径计算差集，避免统计文件夹的折叠状态。
 fn filtered_out() -> Map[String, Bool] {
   let hidden : Map[String, Bool] = Map([])
-  if !browsing_artifacts() && app.search == "" && app.filter == "all" {
-    return hidden
-  }
-  for f in staged_files() {
+  for f in selected_files() {
     hidden[f.path] = true
   }
   for f in visible_files() {
@@ -108,7 +86,7 @@ fn range_hint() -> String {
   if count == 0 {
     return ""
   }
-  "<button class='v5-warning' data-action='all-staged'>\{icon("alert")}\{if browsing_artifacts() {"改动区已有"} else {"筛选外还有"}} \{count} 个文件将提交　查看全部</button>"
+  "<button class='v5-warning' data-action='all-staged'>\{icon("alert")}\{if browsing_artifacts() {"列表外已有"} else {"筛选外还有"}} \{count} 个文件将提交　查看全部</button>"
 }
 
 ///|
@@ -139,7 +117,7 @@ fn commit_then_push(payload : Json) -> Unit {
 
 ///|
 fn submit(push~ : Bool = false) -> Unit {
-  let files = staged_files()
+  let files = selected_files()
   if files.is_empty() {
     report("请先在目录树中勾选要提交的文件。")
     return
@@ -154,17 +132,23 @@ fn submit(push~ : Bool = false) -> Unit {
   let paths = files.map(f => f.path)
   let out = StringBuilder()
   out.write_string(
-    "<p>将全部暂存内容提交到本地分支 <b>\{h(app.repo.branch)}</b>。\{if push {"提交成功后预览推送，确认后才会发送到远端。"} else {"不会自动推送。"}}</p><pre class='target'>\{h(message)}</pre>",
+    "<p>只将勾选内容提交到本地分支 <b>\{h(app.repo.branch)}</b>。\{if push {"提交成功后预览推送，确认后才会发送到远端。"} else {"不会自动推送。"}}</p><pre class='target'>\{h(message)}</pre>",
   )
-  // 提交只取索引。即使切换到提交预览或筛选了路径，也提醒尚未加入的普通新文件。
-  let fresh = work.groups.candidates
+  // 分开提示已排除的暂存文件和未勾选的普通新文件，避免遗漏。
+  let left = staged_files().filter(f => !included(f))
+  if !left.is_empty() {
+    out.write_string(
+      "<p class='subtle'>另有 \{left.length()} 个已暂存文件未勾选，将保留在暂存区。</p>",
+    )
+  }
+  let fresh = work.groups.candidates.filter(f => !included(f))
   if !fresh.is_empty() {
     let names = fresh[:fresh.length().min(3)]
       .map(f => filename(f.path))
       .join("、")
     let suffix = if fresh.length() > 3 { " 等" } else { "" }
     out.write_string(
-      "<p class='v5-warning'>还有 \{fresh.length()} 个未跟踪文件不会提交（\{h(names)}\{suffix}）。如需提交，请返回工作区添加到 Git。</p>",
+      "<p class='v5-warning'>还有 \{fresh.length()} 个未跟踪文件不会提交（\{h(names)}\{suffix}）。如需提交，请返回工作区勾选。</p>",
     )
   }
   if !hidden.is_empty() {
@@ -173,7 +157,7 @@ fn submit(push~ : Bool = false) -> Unit {
     )
   }
   out.write_string(
-    "<h3>全部暂存文件 · \{files.length()}</h3><div class='commit-list'>",
+    "<h3>本次提交 · \{files.length()}</h3><div class='commit-list'>",
   )
   for file in files {
     let extra = (if hidden.contains(file.path) {
@@ -181,9 +165,17 @@ fn submit(push~ : Bool = false) -> Unit {
       } else {
         ""
       }) +
-      (if file.partial() { "<em>仅已暂存部分</em>" } else { "" })
+      (if file.partial() {
+        "<em>仅已暂存部分</em>"
+      } else if is_untracked(file) {
+        "<em>提交时添加</em>"
+      } else if !file.staged() {
+        "<em>工作区</em>"
+      } else {
+        ""
+      })
     out.write_string(
-      "<div>\{badge(file.x)}<span>\{h(file.path)}</span>\{extra}</div>",
+      "<div>\{badge(if is_untracked(file) { "A" } else { file.kind(file.staged()) })}<span>\{h(file.path)}</span>\{extra}</div>",
     )
   }
   out.write_string("</div>")
@@ -196,7 +188,12 @@ fn submit(push~ : Bool = false) -> Unit {
       "提交到本地"
     },
     () => {
-      let payload : Json = { "paths": Json(paths), "message": Json(message) }
+      let all_staged = left.is_empty() && files.all(f => f.staged())
+      let payload : Json = {
+        "paths": Json(paths),
+        "message": Json(message),
+        "kind": Json(if all_staged { "index" } else { "selected" }),
+      }
       if push {
         commit_then_push(payload)
       } else {
@@ -208,12 +205,51 @@ fn submit(push~ : Bool = false) -> Unit {
 }
 
 ///|
-fn restore_file() -> Unit {
-  guard active_file() is Some(file) else { return }
-  if !app.preview.canRestore {
+fn restore_file(file : Change, kind : String) -> Unit {
+  if read_only() {
     return
   }
-  let payload = current_payload()
+  if app.focus == file.path && app.kind == kind && reader.files.is_empty() {
+    if app.preview.canRestore {
+      confirm_restore(file, current_payload())
+    }
+    return
+  }
+  // 非当前行的还原必须取该路径自己的版本标识，不能用正在预览的文件。@author liy
+  let token = app.repo.token
+  let payload : Json = {
+    "path": Json(file.path),
+    "kind": Json(kind),
+    "oid": Json(app.selected),
+    "context": Json(app.context),
+  }
+  busy(true)
+  request(
+    "diff",
+    payload,
+    fn(view : Preview) {
+      busy(false)
+      if token != app.repo.token || !view.canRestore {
+        report("此文件当前无法还原，请重新预览。")
+        return
+      }
+      confirm_restore(file, {
+        "path": Json(file.path),
+        "kind": Json(kind),
+        "oid": Json(app.selected),
+        "context": Json(app.context),
+        "version": Json(view.version),
+      })
+    },
+    fail=fn(msg) {
+      busy(false)
+      report(msg)
+    },
+  )
+}
+
+///|
+fn confirm_restore(file : Change, payload : Json) -> Unit {
   let (title, note) = if is_past() {
     let version = if file.x == "D" {
       "被删除前的版本"

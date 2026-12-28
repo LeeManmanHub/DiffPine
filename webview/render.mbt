@@ -41,7 +41,7 @@ fn keep_search(region : Node, focus : Node, html : String) -> Bool {
 
 ///|
 fn put(id : String, html : String) -> Unit {
-  if id == "explorer" || id == "dialog" {
+  if id == "explorer" || id == "dialog" || id == "review" {
     hide_tree_menu()
   }
   let region = by_id(id)

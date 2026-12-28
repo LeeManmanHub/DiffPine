@@ -209,7 +209,7 @@ fn scope_files() -> Array[Change] {
   if is_past() {
     app.changes
   } else if is_index() {
-    staged_files()
+    selected_files()
   } else {
     working_group()
   }
@@ -229,8 +229,6 @@ fn review_key(path : String) -> String {
 fn file_stamp(path : String) -> String {
   if is_past() {
     app.selected
-  } else if is_index() {
-    app.repo.indexStamps.get_or_default(path, "")
   } else {
     app.repo.stamps.get_or_default(path, "")
   }
@@ -243,7 +241,7 @@ fn update_seen() -> Unit {
     let done = if is_past() {
       side_reviewed(file.path, "history")
     } else if is_index() {
-      side_reviewed(file.path, "index")
+      side_reviewed(file.path, preview_kind(file))
     } else {
       (!file.pending() || side_reviewed(file.path, "work")) &&
       (!file.staged() || side_reviewed(file.path, "index")) &&

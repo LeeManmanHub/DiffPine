@@ -107,7 +107,9 @@ fn pick_file(
     Some(file) =>
       if is_past() {
         "history"
-      } else if is_index() || !file.pending() {
+      } else if is_index() {
+        preview_kind(file)
+      } else if !file.pending() {
         "index"
       } else if file.partial() &&
         (
@@ -455,6 +457,7 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
   app.files = parse_status(snap.raw)
   let old_group = work.artifacts
   regroup()
+  sync_choices(changed || reason == "open" || reason == "switch", reason)
   if old_group != work.artifacts {
     clear_filter()
     app.folded.clear()

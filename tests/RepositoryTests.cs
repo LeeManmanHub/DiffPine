@@ -477,6 +477,58 @@ namespace DiffPine
             Check(Directory.GetDirectories(dir).Length == 1, "只清理指定记录");
         }
 
+        // 选择性提交只在测试目录中运行，独立读取 HEAD、真实暂存区及工作区。@author liy
+        private static void SelectionCases()
+        {
+            root = Path.Combine(Git.Data, "选择提交");
+            Directory.CreateDirectory(root);
+            cli = new Git(root);
+            cli.Write(new[] { "init", "-b", "main" });
+            cli.Write(new[] { "config", "user.name", "DiffPine QA" });
+            cli.Write(new[] { "config", "user.email", "checks@example.invalid" });
+            cli.Write(new[] { "config", "core.autocrlf", "false" });
+            const string keep = "待办 [1].js", old = "原文件.txt", next = "改名.txt", other = "--notes";
+            Put(keep, "cached\n");
+            Put(old, "old\n");
+            Put(other, "base\n");
+            cli.Write(new[] { "add", "--", keep, old });
+            Put(keep, "work\n");
+            repo = new Repository(root);
+            snap = repo.Refresh();
+            var first = Req("commit", old, "selected");
+            first.paths = new[] { old, other };
+            first.message = "首次只提交所选文件";
+            Run(first);
+            Check(cli.Read("ls-tree","--name-only","HEAD").Contains(other) && cli.Read("show","HEAD:"+old)=="old\n" &&
+                snap.Files.Count==1 && snap.Files[keep].Staged && snap.Files[keep].Pending, "首次提交可混选未跟踪和已暂存文件");
+            Check(cli.Read("show",":"+keep)=="cached\n" && Read(keep)=="work\n","排除的暂存文件及后续修改均保留");
+            cli.Write(new[] { "mv", "--", old, next });
+            File.Delete(Full(other));
+            snap = repo.Refresh();
+            var rename = Req("commit", next, "selected");
+            rename.message = "只提交重命名和删除";
+            rename.paths = new[] { next, other };
+            Run(rename);
+            Check(cli.Read("ls-tree","--name-only","HEAD").Trim()==next && snap.Files.Count==1 &&
+                snap.Files[keep].Staged && cli.Read("show",":"+keep)=="cached\n", "重命名及工作区删除同时提交，未选条目不变");
+            var stale = Req("commit", keep, "selected");
+            stale.message = "不得提交过期请求";
+            Put(keep, "changed later\n");
+            Reject(() => Run(stale), "项目已经改变");
+            snap = repo.Refresh();
+            var blocked = Req("commit", keep, "selected");
+            blocked.message = "模拟钩子拒绝提交";
+            string before = snap.head;
+            string original = cli.Read("ls-files","--stage");
+            Put(".git/hooks/pre-commit", "#!/bin/sh\nexit 1\n");
+            bool rejected = false;
+            try { Run(blocked); }
+            catch (InvalidOperationException) { rejected = true; }
+            Check(rejected && cli.Read("rev-parse","HEAD").Trim()==before && cli.Read("ls-files","--stage")==original &&
+                Read(keep)=="changed later\n", "钩子拒绝后不改变 HEAD、索引和工作区");
+            Check(Directory.GetFiles(Full(".git"),"diffpine-index-*").Length==0, "成功和失败后均清理临时索引");
+        }
+
         public static int Main()
         {
             Console.OutputEncoding = Git.Utf8;
@@ -485,6 +537,7 @@ namespace DiffPine
                 Cases();
                 WindowsCases();
                 WorkspaceCases();
+                SelectionCases();
                 Console.WriteLine("PASS: " + count);
                 var target = Path.GetFullPath(Git.Data);
                 if (Path.GetDirectoryName(target).TrimEnd('\\').Equals(Path.GetTempPath().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)

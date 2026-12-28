@@ -32,6 +32,7 @@ fn event(key : String, data : String) -> Unit {
     "point-select" => point_select(data)
     "point-folder" | "point-file" | "point-block" => point_restore(key, data)
     "tree-menu" => tree_menu(data)
+    "block-menu" => block_menu(number(data))
     "ignore-file" | "ignore-folder" =>
       confirm_ignore(data, key == "ignore-folder")
     "copy-path" => copy_text(data)
@@ -271,13 +272,16 @@ fn event(key : String, data : String) -> Unit {
     }
     "toggle-file" => toggle_file(data)
     "toggle-dir" => toggle_folder(data)
-    "stage-one" =>
-      if active_file() is Some(file) {
-        stage([file], app.kind == "work")
-      }
+    "menu-stage"
+    | "menu-unstage"
+    | "menu-seen"
+    | "menu-restore"
+    | "menu-reveal"
+    | "menu-history" => file_command(key, data)
+    "folder-stage" | "folder-unstage" | "folder-seen" =>
+      folder_command(key, data)
     "hunk" => write_git("hunk", current_payload(idx=number(data)))
     "drop-hunk" => discard_hunk(number(data))
-    "restore" => restore_file()
     "all-staged" => switch_tab("index")
     "commit-push" => submit(push=true)
     "commit" => submit()
@@ -287,11 +291,6 @@ fn event(key : String, data : String) -> Unit {
     }
     "undo" => undo_or_revert(true)
     "revert" => undo_or_revert(false)
-    "file-history" => {
-      app.log_path = app.focus
-      app.query = ""
-      switch_tab("history")
-    }
     "clear-log" => {
       app.query = ""
       app.log_path = ""
@@ -307,7 +306,6 @@ fn event(key : String, data : String) -> Unit {
     }
     "more-log" => fetch_log(more=true)
     "revision" => choose_commit(data)
-    "copy-file" => copy_text(app.focus)
     "copy-full" =>
       if app.focus != "" {
         copy_text(

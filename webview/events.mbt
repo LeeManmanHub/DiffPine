@@ -8,6 +8,11 @@ fn on_click(event : Event) -> Unit {
   if !button.exists() || button.flag("disabled") {
     return
   }
+  if button.data("action") == "file-menu" ||
+    button.data("action") == "block-menu" {
+    open_tree_menu(event)
+    return
+  }
   let path = button.data("value")
   if button.data("unmerged") != "" {
     // 选中后节点会被局部重画，使用路径和时间识别第二次点击。

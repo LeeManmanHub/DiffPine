@@ -148,7 +148,7 @@ namespace DiffPine
             }
         }
 
-        internal Result Exec(IEnumerable<string> args, byte[] input = null, int limit = 24 * 1024 * 1024, bool write = false)
+        internal Result Exec(IEnumerable<string> args, byte[] input = null, int limit = 24 * 1024 * 1024, bool write = false, string temporaryIndex = null)
         {
             if (String.IsNullOrEmpty(Exe)) { throw new InvalidOperationException("未找到 Git for Windows，请先安装 Git 并重新打开 DiffPine。"); }
             var options = new[] { "--no-pager", "--literal-pathspecs", "-c", "core.quotepath=false", "-c", "color.ui=false",
@@ -164,6 +164,8 @@ namespace DiffPine
                 "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_PREFIX", "GIT_EXTERNAL_DIFF", "GIT_CONFIG_COUNT", "GIT_CONFIG_PARAMETERS",
                 "GIT_GLOB_PATHSPECS", "GIT_NOGLOB_PATHSPECS", "GIT_ICASE_PATHSPECS", "GIT_OPTIONAL_LOCKS" })
             { start.EnvironmentVariables.Remove(key); }
+            // 仅限本机宿主生成的单次提交索引，不接受界面或父进程指定的路径。@author liy
+            if (temporaryIndex != null) { start.EnvironmentVariables["GIT_INDEX_FILE"] = temporaryIndex; }
             start.EnvironmentVariables["GIT_TERMINAL_PROMPT"] = "0";
             start.EnvironmentVariables["GIT_NO_LAZY_FETCH"] = "1";
             // 使用本机已经配置的 SSH 或凭据管理器，后台任务不拉起登录窗口。

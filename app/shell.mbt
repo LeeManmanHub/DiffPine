@@ -38,7 +38,7 @@ fn render_header() -> Unit {
       tab_button("work", "tree", "工作区", work.groups.changes.length()),
     )
     out.write_string(
-      tab_button("index", "box", "提交预览", staged_files().length()),
+      tab_button("index", "box", "提交预览", selected_files().length()),
     )
     out.write_string(tab_button("history", "history", "提交历史", -1))
     out.write_string("</nav>")
@@ -153,12 +153,12 @@ fn render_composer() -> Unit {
     put("composer", merge_composer())
     return
   }
-  let count = staged_files().length()
+  let count = selected_files().length()
   let title = if count == 0 { "提交" } else { "提交 \{count} 个文件" }
   let hint = if app.repo.head == "" { "首次提交" } else { "本地提交" }
   let out = StringBuilder()
   out.write_string(
-    "<div class='composer-head'><b>\{hint}</b><button class='link' \{action("tab","index")}>已暂存 \{count} 个\{icon("right")}</button></div>",
+    "<div class='composer-head'><b>\{hint}</b><button class='link' \{action("tab","index")}>已勾选 \{count} 个\{icon("right")}</button></div>",
   )
   out.write_string(
     "<div id='range-warning'>\{range_hint()}</div><textarea spellcheck='false' id='message' placeholder='填写提交说明…' maxlength='24000'>\{h(app.draft)}</textarea>",

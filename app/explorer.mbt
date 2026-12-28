@@ -1,11 +1,6 @@
 ///|
 /// 文件树渲染。目录勾选、展开、选择文件是三个互相独立的操作。@author liy
-fn checkbox(
-  state : String,
-  path : String,
-  dir : Bool,
-  fresh~ : Bool = false,
-) -> String {
+fn checkbox(state : String, path : String, dir : Bool) -> String {
   if is_past() {
     return ""
   }
@@ -21,16 +16,9 @@ fn checkbox(
   }
   let key = if dir { "toggle-dir" } else { "toggle-file" }
   let tip = match state {
-    "mixed" => "部分已暂存，点击暂存其余内容"
     "locked" => "只读"
-    _ =>
-      if fresh {
-        "添加到 Git"
-      } else if state == "on" || is_index() {
-        "取消暂存"
-      } else {
-        "暂存"
-      }
+    "on" => "移出本次提交，保留 Git 状态"
+    _ => "选入本次提交"
   }
   let locked = state == "locked" || read_only()
   "<button class='check \{state}' role='checkbox' aria-checked='\{checked}' title='\{tip}' aria-label='\{tip} \{h(path)}' \{action(key,path)}\{disabled(locked)}>\{icon(glyph)}</button>"
@@ -46,12 +34,10 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
   } else {
     filename(path)
   }
-  let code = file.kind(is_index() || is_past())
+  let code = file.kind((is_index() && file.staged()) || is_past())
   let state = if file.conflict() {
     "locked"
-  } else if file.partial() && !is_index() {
-    "mixed"
-  } else if file.staged() {
+  } else if included(file) {
     "on"
   } else {
     "off"
@@ -67,9 +53,7 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
   out.write_string(
     "<div class='row file\{active(in_reader(path) || (path == app.focus && reader.files.is_empty()))}' style='--level:\{level}' title='\{h(desc)} · \{status_name(code)}'>",
   )
-  out.write_string(
-    "<span class='space'></span>\{checkbox(state,path,false,fresh=is_untracked(file))}",
-  )
+  out.write_string("<span class='space'></span>\{checkbox(state,path,false)}")
   let entry = if file.conflict() && !is_past() {
     " data-unmerged='1'"
   } else {
@@ -79,7 +63,9 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
     "<button class='file-name'\{entry} \{action("select",path)}>\{file_icon(path)}<span class='truncate'>\{h(label)}</span>",
   )
   if file.partial() && !is_past() {
-    out.write_string("<span class='partial'>部分</span>")
+    out.write_string("<span class='partial'>部分暂存</span>")
+  } else if file.staged() && !is_past() && !is_index() {
+    out.write_string("<span class='index-label'>已暂存</span>")
   }
   if !seen && was_reviewed(path) {
     out.write_string(
@@ -162,7 +148,7 @@ fn render_tree() -> Unit {
   let title = if is_past() {
     "本次变更"
   } else if is_index() {
-    "已暂存"
+    "本次提交"
   } else if browsing_artifacts() {
     "疑似产物"
   } else {

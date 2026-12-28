@@ -5,43 +5,32 @@ struct Folder {
   dirs : Map[String, Folder]
   files : Array[Change]
   mut count : Int32
-  mut staged : Int32
-  mut partial : Int32
+  mut selected : Int32
   mut conflicts : Int32
   mut seen : Int32
 }
 
 ///|
 fn Folder::new(path : String) -> Folder {
-  {
-    path,
-    dirs: {},
-    files: [],
-    count: 0,
-    staged: 0,
-    partial: 0,
-    conflicts: 0,
-    seen: 0,
-  }
+  { path, dirs: {}, files: [], count: 0, selected: 0, conflicts: 0, seen: 0, }
 }
 
 ///|
 fn Folder::accumulate(self : Folder, file : Change, reviewed : Bool) -> Unit {
   self.count += 1
-  self.staged += file.staged().to_int()
-  self.partial += file.partial().to_int()
+  self.selected += included(file).to_int()
   self.conflicts += file.conflict().to_int()
   self.seen += reviewed.to_int()
 }
 
 ///|
-/// 三态复选框只反映实际索引。部分暂存的文件不可看作已全部选中。
+/// 文件夹三态反映子文件的本次提交选择，部分暂存使用独立标记。
 fn Folder::check(self : Folder) -> String {
   if self.count == self.conflicts {
     "locked"
-  } else if self.staged == 0 {
+  } else if self.selected == 0 {
     "off"
-  } else if self.staged == self.count - self.conflicts && self.partial == 0 {
+  } else if self.selected == self.count - self.conflicts {
     "on"
   } else {
     "mixed"

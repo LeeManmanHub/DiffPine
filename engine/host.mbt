@@ -155,6 +155,7 @@ fn Command::execute(self : Command) -> String raise {
     "syncApply" => apply_sync(self)
     "ignorePath" => ignore_path(self)
     "stage" | "unstage" => select_files(self)
+    "commit" if self.kind == "selected" => commit_selection(self)
     "commit" => commit(self, false)
     "undo" => undo(self)
     "revert" => revert(self)
