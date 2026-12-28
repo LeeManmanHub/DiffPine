@@ -1,11 +1,11 @@
 ///|
 /// 保留旧版键名。逐个验证类型和值，一个无效偏好不会清空其他偏好。@author liy
 extern "js" fn load(key : String) -> String =
-  #| key=>window.zhilan.load(key)
+  #| key=>window.diffpine.load(key)
 
 ///|
 extern "js" fn save_prefs(text : String) -> Unit =
-  #| text=>window.zhilan.save('merge-prefs',text)
+  #| text=>window.diffpine.save('merge-prefs',text)
 
 ///|
 fn Preferences::persist(self : Preferences) -> Unit {

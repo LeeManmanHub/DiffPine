@@ -151,7 +151,7 @@ fn undo_or_revert(undo : Bool) -> Unit {
   let operation = if undo { "undo" } else { "revert" }
   let (title, note, label) = if undo {
     (
-      "撤销最近一次提交？", "当前分支将回到上一次提交，原代码保留在暂存区。枝览不会联网检查远端，请确认这条提交从未推送或分享。",
+      "撤销最近一次提交？", "当前分支将回到上一次提交，原代码保留在暂存区。DiffPine 不会联网检查远端，请确认这条提交从未推送或分享。",
       "确认未共享，撤销",
     )
   } else {
@@ -175,7 +175,7 @@ fn recover_file(value : String) -> Unit {
   let note = if parts[1] == "index" {
     "只恢复这份暂存版本，保留工作区文件。如果暂存内容或当前提交已变化，将自动停止。"
   } else if parts[1] == "missing" {
-    "回滚前此文件不存在。恢复时会备份并移除由枝览还原的文件。如果已有新改动，将自动停止。"
+    "回滚前此文件不存在。恢复时会备份并移除由 DiffPine 还原的文件。如果已有新改动，将自动停止。"
   } else {
     "将文件恢复到这次回滚之前，暂存区不会改变。如果已有新改动，将自动停止。"
   }

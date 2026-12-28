@@ -4,23 +4,23 @@ extern "js" fn mount_merge_editor(
   text : String,
   send : (String, String) -> Unit,
 ) -> Unit =
-  #| (text, send) => window.zhilanMerge.open(JSON.parse(text), send)
+  #| (text, send) => window.diffpineMerge.open(JSON.parse(text), send)
 
 ///|
 extern "js" fn merge_command(key : String) -> Unit =
-  #| key => window.zhilanMerge.command(key)
+  #| key => window.diffpineMerge.command(key)
 
 ///|
 extern "js" fn merge_content(kind : String) -> String =
-  #| kind => window.zhilanMerge.data(kind)
+  #| kind => window.diffpineMerge.data(kind)
 
 ///|
 extern "js" fn destroy_merge_editor() -> Unit =
-  #| () => window.zhilanMerge?.destroy()
+  #| () => window.diffpineMerge?.destroy()
 
 ///|
 extern "js" fn merge_error(text : String) -> Unit =
-  #| text => window.zhilanMerge.failure(text)
+  #| text => window.diffpineMerge.failure(text)
 
 ///|
 struct ActiveMerge {

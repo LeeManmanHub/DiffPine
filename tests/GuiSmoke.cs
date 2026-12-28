@@ -10,7 +10,7 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal sealed partial class Desktop
     {
@@ -49,7 +49,7 @@ namespace ZhiLan
             Directory.CreateDirectory(path);
             fixture = new Git(path);
             fixture.Write(new[] { "init", "-b", "feature/order-filter" });
-            fixture.Write(new[] { "config", "user.name", "枝览测试" });
+            fixture.Write(new[] { "config", "user.name", "DiffPine测试" });
             fixture.Write(new[] { "config", "user.email", "example@example.invalid" });
             fixture.Write(new[] { "config", "core.autocrlf", "false" });
             original = "<script setup lang=\"ts\">\nimport { computed, ref } from 'vue'\nimport { getOrders } from '@/api/orders'\n\nconst pageSize = ref(10)\nconst keyword = ref('')\nconst loading = ref(false)\n\nasync function refresh() {\n  loading.value = true\n  try {\n    await getOrders({ pageSize: pageSize.value })\n  } finally {\n    loading.value = false\n  }\n}\n\nconst countLabel = computed(() => '共 ' + pageSize.value + ' 条')\n</script>\n\n<template>\n  <OrderList :loading=\"loading\" />\n</template>\n";

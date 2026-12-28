@@ -1,5 +1,5 @@
 ///|
-/// 枝览 Git 的工作区、索引和历史文件模型。@author liy
+/// DiffPine 的工作区、索引和历史文件模型。@author liy
 pub let nul : String = String::make(1, (0).unsafe_to_char())
 
 ///|

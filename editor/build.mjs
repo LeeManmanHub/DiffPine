@@ -1,5 +1,6 @@
 /** 将编辑器打包为不依赖网络的 WebView2 脚本，并收集实际随附的依赖许可证。@author liy */
 import { build } from 'esbuild';
+import { buildIcon } from './icon.mjs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -8,8 +9,10 @@ const root = dirname(fileURLToPath(import.meta.url));
 const output = await build({
   absWorkingDir: root, entryPoints: ['index.js'], outfile: 'dist/merge.js', bundle: true,
   minify: true, format: 'iife', target: 'chrome109', charset: 'utf8', legalComments: 'none',
-  metafile: true, banner: { js: '/* 枝览 Git 合并编辑器 @author liy | See Editor-LICENSES.txt */' }
+  metafile: true, banner: { js: '/* DiffPine 合并编辑器 @author liy | See Editor-LICENSES.txt */' }
 });
+
+buildIcon(join(root, '..', 'ui', 'diffpine.svg'), join(root, 'dist', 'DiffPine.ico'));
 
 const packages = new Set();
 for (const file of Object.keys(output.metafile.inputs)) {

@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Collections.Generic;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal static partial class SyncTests
     {
@@ -337,7 +337,7 @@ namespace ZhiLan
                 ConflictCases();
                 var path = Path.GetFullPath(root);
                 if (Path.GetDirectoryName(path).TrimEnd('\\').Equals(Path.GetTempPath().TrimEnd('\\'),StringComparison.OrdinalIgnoreCase) &&
-                    Path.GetFileName(path).StartsWith("ZhiLan-Checks-",StringComparison.Ordinal))
+                    Path.GetFileName(path).StartsWith("DiffPine-Checks-",StringComparison.Ordinal))
                 {
                     foreach (string item in Directory.GetFiles(path, "*", SearchOption.AllDirectories))
                     { File.SetAttributes(item, FileAttributes.Normal); }

@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text.RegularExpressions;
 using System.Web.Script.Serialization;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal sealed class Recovery
     {
@@ -200,7 +200,7 @@ namespace ZhiLan
                 string copy = Path.Combine(BackupDir(ticket), "original.bin");
                 if (Fingerprint(copy) != entry.before) { throw new InvalidOperationException("备份校验失败，未修改文件。"); }
                 Directory.CreateDirectory(Path.GetDirectoryName(path));
-                string temp = path + ".zhilan-" + Guid.NewGuid().ToString("N") + ".tmp";
+                string temp = path + ".diffpine-" + Guid.NewGuid().ToString("N") + ".tmp";
                 try
                 {
                     File.Copy(copy, temp, false);

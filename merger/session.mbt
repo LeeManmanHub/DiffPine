@@ -75,7 +75,7 @@ priv struct Session {
 
 ///|
 extern "js" fn editor_state(state : String) -> Unit =
-  #| s=>window.zhilan.editorState(s)
+  #| s=>window.diffpine.editorState(s)
 
 ///|
 extern "js" fn capture_keys(handle : (Event) -> Unit) -> () -> Unit =

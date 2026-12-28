@@ -1,4 +1,4 @@
-// 枝览 Git 的 WinForms 窗口。WebView2 只承载本地编译后的 MoonBit 界面。@author liy
+// DiffPine 的 WinForms 窗口。WebView2 只承载本地编译后的 MoonBit 界面。@author liy
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.WinForms;
 using System;
@@ -10,11 +10,13 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal sealed partial class Desktop : Form
     {
-        private const string AppUrl = "https://app.zhilan.test/index.html";
+        // WebView2 以来源隔离本地存储。沿用旧的虚拟主机以保留偏好、已阅标记和提交草稿。
+        private const string AppHost = "app.zhilan.test";
+        private const string AppUrl = "https://" + AppHost + "/index.html";
         private readonly WebView2 browser = new WebView2();
         private readonly string initial;
         private readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
@@ -32,7 +34,7 @@ namespace ZhiLan
         internal Desktop(string location)
         {
             initial = location;
-            Text = "枝览 Git";
+            Text = "DiffPine";
             Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             BackColor = Color.FromArgb(247, 249, 251);
             StartPosition = FormStartPosition.CenterScreen;
@@ -52,7 +54,7 @@ namespace ZhiLan
                 if (modifying && e.CloseReason == CloseReason.UserClosing)
                 {
                     e.Cancel = true;
-                    MessageBox.Show(this, "正在执行 Git 操作，请等它完成后再关闭。", "枝览 Git");
+                    MessageBox.Show(this, "正在执行 Git 操作，请等它完成后再关闭。", "DiffPine");
                 }
                 else if (mergeEdited && e.CloseReason == CloseReason.UserClosing)
                 {
@@ -73,8 +75,8 @@ namespace ZhiLan
         {
             try
             {
-                if (!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ZhiLanCore.dll")))
-                { throw new FileNotFoundException("缺少 ZhiLanCore.dll，请完整解压便携包后再启动枝览。"); }
+                if (!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "DiffPineCore.dll")))
+                { throw new FileNotFoundException("缺少 DiffPineCore.dll，请完整解压便携包后再启动 DiffPine。"); }
                 var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Git.Data, "WebView2"));
                 await browser.EnsureCoreWebView2Async(env);
                 var web = browser.CoreWebView2;
@@ -89,7 +91,7 @@ namespace ZhiLan
                 web.Settings.IsBuiltInErrorPageEnabled = false;
                 web.Settings.IsGeneralAutofillEnabled = false;
                 web.Settings.IsPasswordAutosaveEnabled = false;
-                web.SetVirtualHostNameToFolderMapping("app.zhilan.test", Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui"), CoreWebView2HostResourceAccessKind.Deny);
+                web.SetVirtualHostNameToFolderMapping(AppHost, Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ui"), CoreWebView2HostResourceAccessKind.Deny);
                 web.NewWindowRequested += (s, msg) => { msg.Handled = true; };
                 web.PermissionRequested += (s, msg) => { msg.State = CoreWebView2PermissionState.Deny; };
                 web.DownloadStarting += (s, msg) => { msg.Cancel = true; };
@@ -97,7 +99,7 @@ namespace ZhiLan
                 web.WebMessageReceived += Receive;
                 web.NavigationCompleted += (s, msg) =>
                 {
-                    if (!msg.IsSuccess) { MessageBox.Show(this, "无法打开界面，请确认已完整解压程序及 ui 文件夹。\n" + msg.WebErrorStatus, "枝览 Git"); }
+                    if (!msg.IsSuccess) { MessageBox.Show(this, "无法打开界面，请确认已完整解压程序及 ui 文件夹。\n" + msg.WebErrorStatus, "DiffPine"); }
 #if GUI_TEST
                     else { RunChecks(); }
 #endif
@@ -106,7 +108,7 @@ namespace ZhiLan
             }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "启动失败，请确认已安装 Microsoft Edge WebView2 运行时，并将压缩包完整解压。\n\n" + ex.Message, "枝览 Git");
+                MessageBox.Show(this, "启动失败，请确认已安装 Microsoft Edge WebView2 运行时，并将压缩包完整解压。\n\n" + ex.Message, "DiffPine");
                 Close();
             }
         }
@@ -131,7 +133,7 @@ namespace ZhiLan
                     var next = await Task.Run(() => new Repository(req.path));
                     var snap = await Task.Run(() => next.Refresh());
                     repo = next;
-                    Text = snap.name + "  ·  枝览 Git";
+                    Text = snap.name + "  ·  DiffPine";
                     return snap;
             }
             if (repo == null || req.repo != repo.Root) { throw new InvalidOperationException("请重新打开仓库。"); }

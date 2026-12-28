@@ -1,7 +1,7 @@
 // 只允许显式路径和检查过的操作。提交与撤销都只影响本地仓库。@author liy
 using System;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal sealed partial class Repository
     {

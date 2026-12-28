@@ -1,6 +1,6 @@
 {
-  "name": "zhilan-merge-ui",
-  "version": "0.4.0",
+  "name": "diffpine-merge-ui",
+  "version": "0.4.1",
   "private": true,
   "author": "liy",
   "type": "module",
@@ -23,5 +23,8 @@
     "@codemirror/view": "^6.37.0",
     "@lezer/highlight": "^1.2.0"
   },
-  "devDependencies": { "esbuild": "^0.25.0" }
+  "devDependencies": {
+    "@resvg/resvg-js": "2.6.2",
+    "esbuild": "^0.25.0"
+  }
 }

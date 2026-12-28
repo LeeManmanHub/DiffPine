@@ -50,7 +50,7 @@ function connect(data,initial,prefs,events) {
 }
 
 let current=null;
-window.zhilanMerge={
+window.diffpineMerge={
   prepare,
   open(data,send) { current?.destroy(); current=openEditor(data,send,connect); },
   command(name) { current?.run(name); },

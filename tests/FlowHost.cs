@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Web.Script.Serialization;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal static class FlowHost
     {

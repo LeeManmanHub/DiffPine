@@ -109,6 +109,8 @@ async function test() {
   w.eval(file('bridge.js'));
   w.eval(file('app.js'));
   await waitFor(() => branch() === original);
+  check(w.document.title === 'DiffPine' && text('.brand') === 'DiffPine' &&
+    get('.brand .logo').getAttribute('src') === './diffpine.svg', '标题、品牌与图标使用 DiffPine');
   check(text('[data-action="push"] em') === '1', '打开样例并显示待推送数量');
   fill('message', '订单页初稿');
   await dialog('push', 'sync');

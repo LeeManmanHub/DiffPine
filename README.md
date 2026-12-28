@@ -1,4 +1,4 @@
-# 枝览 Git · Windows
+# <img src="ui/diffpine.svg" width="36" alt=""> DiffPine · Windows
 
 用目录树审阅本地仓库的工作区、暂存区和提交历史。支持按目录、按文件或按区块暂存，单栏和双栏差异、已阅标记、提交确认、恢复原始文件、撤销本地提交和创建反向提交。顶部可切换、新建、检出分支，获取远端分支，预览并确认拉取或推送。
 
@@ -8,9 +8,11 @@
 
 0.3.0 增加三栏合并。左侧本地、右侧传入，中间可以编辑完整代码。支持逐块选择、按顺序保留双方、简单冲突建议、撤销重做、离线草稿、双栏对比、逐文件暂存和最终确认。可调整强调色、目录密度、字号、换行、列宽和自动合入行为。
 
-## 0.4.0 的实现
+## 0.4.1 的实现
 
-界面与本地引擎都是 MoonBit 程序。便携包无需 Node、MoonBit SDK 或本地 HTTP 服务。升级请完整解压，保留同目录的 `ZhiLanCore.dll`、WebView2 文件和 `ui` 目录。
+DiffPine 的窗口、任务栏和应用内图标共用 `ui/diffpine.svg`。构建时由 resvg 生成多尺寸 Windows 图标。已有用户继续使用原本机数据目录、WebView2 来源和存储键，保留草稿、恢复记录及界面偏好。
+
+界面与本地引擎都是 MoonBit 程序。便携包无需 Node、MoonBit SDK 或本地 HTTP 服务。升级请完整解压，保留同目录的 `DiffPineCore.dll`、WebView2 文件和 `ui` 目录。
 
 | 目录 | 职责 |
 | --- | --- |
@@ -47,7 +49,7 @@ npm ci --prefix ./editor --ignore-scripts --no-fund --no-audit
 ./scripts/Measure-Languages.ps1 -Minimum 80
 ```
 
-正式版输出到 `release/ZhiLanGit/`。通过 `-CacheDir` 可使用独立工具缓存。若缓存中有 `moon/bin/moon.exe`，脚本会优先使用它。
+正式版输出到 `release/DiffPine/`。通过 `-CacheDir` 可使用独立工具缓存。若缓存中有 `moon/bin/moon.exe`，脚本会优先使用它。
 
 仅在后台验证时，`./build.ps1 -Preview -Check` 会把独立构建写到 `.qa/preview`，可配合 `./scripts/Test-Flow.ps1 -Preview` 和 `./scripts/Test-Flow.ps1 -Preview -Merge` 运行。正式包与用户打开的工作区均不受影响。
 
@@ -55,7 +57,7 @@ npm ci --prefix ./editor --ignore-scripts --no-fund --no-audit
 
 ```powershell
 ./build.ps1 -GuiTest
-$proc = Start-Process -FilePath (Resolve-Path '.qa/app/ZhiLanGit.exe').Path -WindowStyle Hidden -PassThru
+$proc = Start-Process -FilePath (Resolve-Path '.qa/app/DiffPine.exe').Path -WindowStyle Hidden -PassThru
 $proc.WaitForExit()
 Get-Content .qa/results/result.txt
 ```
@@ -81,7 +83,7 @@ Get-Content .qa/results/result.txt
 还可在专用测试缓存安装一次 jsdom，运行真实 Git 与发布版界面的联合回归。测试由 Node.js 载入编译后的 MoonBit 和前端适配层，通过标准输入输出与专用临时宿主交换消息，不开放端口。它会实际切换临时分支并读写本地模拟远端，不需要 WebView2 窗口。该测试依赖不会进入便携包。
 
 ```powershell
-$cache = Join-Path $env:LOCALAPPDATA 'ZhiLanGit-build'
+$cache = Join-Path $env:LOCALAPPDATA 'DiffPine-build'
 npm install --prefix "$cache/tests-js" --ignore-scripts --no-fund --no-audit --save-exact jsdom@26.1.0
 ./scripts/Test-Flow.ps1 -CacheDir $cache
 ./scripts/Test-Flow.ps1 -CacheDir $cache -Merge

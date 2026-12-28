@@ -280,7 +280,7 @@ fn main {
   rerender()
   request("ready", {}, fn(info : Intro) {
     if info.git == "" {
-      report("请安装 Git for Windows，再启动枝览 Git。")
+      report("请安装 Git for Windows，再启动 DiffPine。")
     } else if info.initial != "" {
       open_repo(info.initial)
     }

@@ -179,7 +179,7 @@ fn settings() -> Unit {
     out.write_string("<span>\{pair.0}<kbd>\{pair.1}</kbd></span>")
   }
   out.write_string(
-    "</div><p class='subtle'>枝览 Git 0.4.0　·　MoonBit / Windows x64<br>提交只写入本地。手动获取、拉取或推送时才连接远端。</p>",
+    "</div><p class='subtle'>DiffPine 0.4.1　·　MoonBit / Windows x64<br>提交只写入本地。手动获取、拉取或推送时才连接远端。</p>",
   )
   modal("settings", "显示与快捷键", out.to_string())
 }

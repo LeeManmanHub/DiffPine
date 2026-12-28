@@ -64,7 +64,7 @@ fn empty(glyph : String, title : String, subtitle : String) -> String {
 
 ///|
 fn logo() -> String {
-  "<div class='brand'><svg class='logo' viewBox='0 0 36 36'><use href='#brand'></use></svg><strong>枝览 <span>Git</span></strong></div>"
+  "<div class='brand'><img class='logo' src='./diffpine.svg' alt=''><strong>Diff<span>Pine</span></strong></div>"
 }
 
 ///|

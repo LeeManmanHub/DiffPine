@@ -5,7 +5,7 @@ using System.IO;
 using System.Linq;
 using System.Text.RegularExpressions;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal sealed class Entry
     {

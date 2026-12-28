@@ -1,9 +1,9 @@
 // 三栏编辑器以 ESM 导出，直接接入 CodeMirror。@author liy
 import {
-  "liy/zhilan/dom",
+  "liy/diffpine/dom",
   "moonbitlang/core/string",
   "moonbitlang/core/json",
-  "liy/zhilan/gitcore",
+  "liy/diffpine/gitcore",
 }
 
 pkgtype(kind: "foreign_library")

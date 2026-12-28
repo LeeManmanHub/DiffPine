@@ -17,8 +17,8 @@ module.exports = async function mergeFlow(h) {
     btn.click();
   };
   const confirm=()=>get('#mc-options .primary').click();
-  const result=()=>w.zhilanMerge.data('result');
-  const draft=()=>JSON.parse(w.zhilanMerge.data('draft'));
+  const result=()=>w.diffpineMerge.data('result');
+  const draft=()=>JSON.parse(w.diffpineMerge.data('draft'));
   const editor=()=>mode('merge-editor') && get('#mc-result .cm-content');
   const status=()=>text('#mc-count');
   const source=()=>fs.readFileSync(path.join(repo,ts),'utf8');
@@ -95,7 +95,7 @@ module.exports = async function mergeFlow(h) {
   check(result().includes('销售单') && !result().includes('出库单'),'采用本地并定位到最后一个未决块');
   check(w.editorState==='dirty','已通知 Windows 窗口当前有未保存的合并修改');
   h.channel.dispatchEvent(new w.MessageEvent('message',{data:JSON.stringify({id:0,command:'exit'})}));
-  check(text('#mc-question').includes('退出枝览') && source()===disk,'原生关窗信号会先询问草稿处理方式');
+  check(text('#mc-question').includes('退出 DiffPine') && source()===disk,'原生关窗信号会先询问草稿处理方式');
   get('#mc-options .outlined').click();
   check(result().includes('销售单'),'取消关窗保留编辑器和结果');
   h.channel.dispatchEvent(new w.MessageEvent('message',{data:JSON.stringify({id:0,command:'exit'})}));

@@ -1,4 +1,4 @@
-/* 枝览的窗口色板与系统式控件。沿用 Windows 系统标题栏及快捷键。@author liy */
+/* DiffPine 的窗口色板与系统式控件。沿用 Windows 系统标题栏及快捷键。@author liy */
 :root {
   --ui: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", "PingFang SC", "Microsoft YaHei UI", sans-serif;
   --mono: "SFMono-Regular", "Cascadia Mono", Consolas, "Microsoft YaHei UI", monospace;
@@ -28,7 +28,9 @@ body { text-rendering: optimizeLegibility; }
 header { background: linear-gradient(to bottom,var(--glass),var(--panel)); gap: clamp(6px,1.4vw,24px); }
 header .repo-tools { border-left: 0; padding-left: 0; }
 header .repo .i:first-child, .directory .file-name > .i { color: #3398eb; fill: #53b6fb30; }
-header .brand { letter-spacing: -.5px; }
+header .brand { letter-spacing: -.55px; }
+.brand span { color: #08785d; }
+:root[data-theme=dark] .brand span { color: #72edc2; }
 header .repo, header .branch { border-radius: 7px; }
 header nav, .segments { background: color-mix(in srgb,var(--text) 7%,var(--panel)); border-radius: 9px; }
 header nav { align-self: center; gap: 2px; padding: 3px; height: 35px; margin: 0 auto; }

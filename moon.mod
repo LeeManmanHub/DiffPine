@@ -1,9 +1,9 @@
-name = "liy/zhilan"
+name = "liy/diffpine"
 
-version = "0.4.0"
+version = "0.4.1"
 
 readme = "README.md"
 
-repository = "https://github.com/LeeManmanHub/ZhiLanGit"
+repository = "https://github.com/LeeManmanHub/DiffPine"
 
 preferred_target = "js"

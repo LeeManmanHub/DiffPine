@@ -6,7 +6,7 @@ using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal sealed class ConflictData
     {
@@ -180,7 +180,7 @@ namespace ZhiLan
         private static void ReplaceBytes(string path, byte[] bytes)
         {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
-            string temp = Path.Combine(Path.GetDirectoryName(path), ".zhilan-" + Guid.NewGuid().ToString("N") + ".tmp");
+            string temp = Path.Combine(Path.GetDirectoryName(path), ".diffpine-" + Guid.NewGuid().ToString("N") + ".tmp");
             try
             {
                 File.WriteAllBytes(temp, bytes);

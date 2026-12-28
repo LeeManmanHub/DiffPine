@@ -4,7 +4,7 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal sealed partial class Repository
     {

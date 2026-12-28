@@ -3,7 +3,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Windows.Forms;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal static class Picker
     {

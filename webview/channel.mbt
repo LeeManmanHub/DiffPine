@@ -40,7 +40,7 @@ extern "js" fn expose(
 ) -> Unit =
   #| (bind,native,put,effect,load,save,parseTime)=>{
   #|   const editorState=kind=>window.chrome?.webview?.postMessage(JSON.stringify({id:0,action:'editorState',kind}));
-  #|   window.zhilan={bind,native,put,effect,load,save,parseTime,editorState};
+  #|   window.diffpine={bind,native,put,effect,load,save,parseTime,editorState};
   #| }
 
 ///|
@@ -67,7 +67,7 @@ extern "js" fn post(
 
 ///|
 extern "js" fn exit_editor() -> Unit =
-  #| ()=>window.zhilanMerge?.command('exit')
+  #| ()=>window.diffpineMerge?.command('exit')
 
 ///|
 fn request(
@@ -82,7 +82,7 @@ fn request(
   channel.callbacks[id] = callback
   if !post(id, action, repo, token, params) {
     channel.callbacks.remove(id)
-    callback(false, "请从 ZhiLanGit.exe 打开枝览。")
+    callback(false, "请从 DiffPine.exe 打开 DiffPine。")
   }
 }
 

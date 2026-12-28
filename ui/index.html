@@ -1,11 +1,12 @@
 <!doctype html>
-<!-- 枝览 Git 本地应用框架和图标。@author liy -->
+<!-- DiffPine 本地应用框架和图标。@author liy -->
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'; frame-src 'none'">
-  <title>枝览 Git</title>
+  <title>DiffPine</title>
+  <link rel="icon" href="./diffpine.svg" type="image/svg+xml">
   <link rel="stylesheet" href="./style.css">
   <script defer src="./bridge.js"></script>
   <link rel="stylesheet" href="./mac.css">
@@ -15,12 +16,6 @@
 </head>
 <body data-page="welcome">
   <svg class="symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
-    <symbol id="brand" viewBox="0 0 36 36">
-      <rect width="36" height="36" rx="10" fill="#087d72"/>
-      <path d="M11.5 9v18m0-8H18c4 0 6.5-2.5 6.5-6.5V10" fill="none" stroke="white" stroke-width="2.7" stroke-linecap="round"/>
-      <g stroke="#fff" stroke-width="2.4" fill="#087d72"><circle cx="11.5" cy="9" r="2.8"/><circle cx="11.5" cy="27" r="2.8"/></g>
-      <path fill="#bff6a2" d="M20 12V9.5A5.5 5.5 0 0 1 25.5 4H30v3.5a6 6 0 0 1-6 6h-4Z"/>
-    </symbol>
     <symbol id="i-merge" viewBox="0 0 24 24"><path d="M6 8v9M17 16C17 9 6 13 6 6"/><circle cx="6" cy="5" r="2.6"/><circle cx="6" cy="19" r="2.6"/><circle cx="17" cy="19" r="2.6"/></symbol>
     <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7V5a1 1 0 0 1 1-1h6l2 2.5h8A1.5 1.5 0 0 1 21.5 8v10.5A1.5 1.5 0 0 1 20 20H4a1.5 1.5 0 0 1-1.5-1.5V7Z"/></symbol>
     <symbol id="i-folder-open" viewBox="0 0 24 24"><path d="M2.5 18V5.5A1.5 1.5 0 0 1 4 4h6l2 2.5h7A1.5 1.5 0 0 1 20.5 8v1M3 19.5h16.5l3-9H6Z"/></symbol>
@@ -69,7 +64,7 @@
   </svg>
   <header id="header"></header>
   <main>
-    <div id="welcome"><p class="loading">正在启动枝览 Git…</p></div>
+    <div id="welcome"><p class="loading">正在启动 DiffPine…</p></div>
     <aside id="history"></aside>
     <aside id="sidebar"><div id="explorer"></div><div id="composer"></div></aside>
     <div id="grip" role="separator" aria-orientation="vertical" title="拖动调整目录树宽度，双击重置"></div>

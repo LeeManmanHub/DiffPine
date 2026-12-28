@@ -1,7 +1,7 @@
 ///|
 /// WebView2 边界只收发固定命令、JSON 与 DOM 片段。@author liy
 extern "js" fn bind(callback : (String, String) -> Unit) -> Unit =
-  #| callback => window.zhilan.bind(callback)
+  #| callback => window.diffpine.bind(callback)
 
 ///|
 extern "js" fn native(
@@ -11,15 +11,15 @@ extern "js" fn native(
   params : String,
   callback : (Bool, String) -> Unit,
 ) -> Unit =
-  #| (action, repo, token, params, callback) => window.zhilan.native(action,repo,token,params,callback)
+  #| (action, repo, token, params, callback) => window.diffpine.native(action,repo,token,params,callback)
 
 ///|
 extern "js" fn put(region : String, html : String) -> Unit =
-  #| (region, html) => window.zhilan.put(region, html)
+  #| (region, html) => window.diffpine.put(region, html)
 
 ///|
 extern "js" fn effect(name : String, value : String) -> Unit =
-  #| (name, value) => window.zhilan.effect(name, value)
+  #| (name, value) => window.diffpine.effect(name, value)
 
 ///|
 extern "js" fn value(id : String) -> String =
@@ -27,15 +27,15 @@ extern "js" fn value(id : String) -> String =
 
 ///|
 extern "js" fn load(key : String) -> String =
-  #| key => window.zhilan.load(key)
+  #| key => window.diffpine.load(key)
 
 ///|
 extern "js" fn save(key : String, value : String) -> Unit =
-  #| (key, value) => window.zhilan.save(key, value)
+  #| (key, value) => window.diffpine.save(key, value)
 
 ///|
 extern "js" fn local_date(input : String) -> String =
-  #| input => window.zhilan.parseTime(input)
+  #| input => window.diffpine.parseTime(input)
 
 ///|
 fn toast(text : String) -> Unit {

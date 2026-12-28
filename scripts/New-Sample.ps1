@@ -2,7 +2,7 @@
 [CmdletBinding()]
 param([string]$Destination, [switch]$WithRemote)
 if (-not $Destination) {
-    $name = if ($WithRemote) { '分支同步试用' } else { '枝览试用项目' }
+    $name = if ($WithRemote) { '分支同步试用' } else { 'DiffPine 试用项目' }
     $Destination = Join-Path $PSScriptRoot "../release/$name"
 }
 $ErrorActionPreference = 'Stop'
@@ -15,22 +15,22 @@ $null = [IO.Directory]::CreateDirectory($Destination)
 $utf8 = [Text.UTF8Encoding]::new($false)
 $gitExe = (Get-Command -Name git.exe -ErrorAction Stop).Source
 
-function Invoke-ZhiLanSampleGit {
+function Invoke-DiffPineSampleGit {
     & $gitExe -C $Destination -c commit.gpgSign=false -c core.hooksPath=NUL @args
     if ($LASTEXITCODE) { throw '构建示例失败。' }
 }
 
-function Write-ZhiLanSampleFile {
+function Write-DiffPineSampleFile {
     param([string]$Name, [string]$Text)
     $file = Join-Path $Destination $Name
     $null = [IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($file))
     [IO.File]::WriteAllText($file, $Text.Replace([Environment]::NewLine, [string][char]10), $utf8)
 }
 
-Invoke-ZhiLanSampleGit init -b feature/order-filter
-Invoke-ZhiLanSampleGit config --local user.name 'liy'
-Invoke-ZhiLanSampleGit config --local user.email 'sample@example.invalid'
-Invoke-ZhiLanSampleGit config --local core.autocrlf false
+Invoke-DiffPineSampleGit init -b feature/order-filter
+Invoke-DiffPineSampleGit config --local user.name 'liy'
+Invoke-DiffPineSampleGit config --local user.email 'sample@example.invalid'
+Invoke-DiffPineSampleGit config --local core.autocrlf false
 $orders = 'web/src/views/orders/index.vue'
 $users = 'web/src/views/users/index.vue'
 $list = @'
@@ -60,52 +60,52 @@ async function refresh() {
   <OrderTable :rows="rows" :loading="loading" />
 </template>
 '@
-Write-ZhiLanSampleFile $orders ($list + [Environment]::NewLine)
-Write-ZhiLanSampleFile $users ("<!-- 客户列表。@author liy -->" + [Environment]::NewLine + '<template><h1>客户管理</h1></template>' + [Environment]::NewLine)
-Write-ZhiLanSampleFile 'web/src/api/orders.js' ("// 样例接口。@author liy" + [Environment]::NewLine + 'export async function loadOrders() { return [] }' + [Environment]::NewLine)
-Write-ZhiLanSampleFile 'service/model/Order.java' ("// 示例模型。@author liy" + [Environment]::NewLine + 'class Order { int total; }' + [Environment]::NewLine)
+Write-DiffPineSampleFile $orders ($list + [Environment]::NewLine)
+Write-DiffPineSampleFile $users ("<!-- 客户列表。@author liy -->" + [Environment]::NewLine + '<template><h1>客户管理</h1></template>' + [Environment]::NewLine)
+Write-DiffPineSampleFile 'web/src/api/orders.js' ("// 样例接口。@author liy" + [Environment]::NewLine + 'export async function loadOrders() { return [] }' + [Environment]::NewLine)
+Write-DiffPineSampleFile 'service/model/Order.java' ("// 示例模型。@author liy" + [Environment]::NewLine + 'class Order { int total; }' + [Environment]::NewLine)
 $about = if ($WithRemote) {
     "本仓库只连接 .git 里的本地演练远端。先推送 feature/order-filter，再切到 main 拉取协作说明。"
 } else {
     "这里的所有内容都是虚构的，仅用来练习 Git 审阅，没有配置远程仓库。"
 }
-Write-ZhiLanSampleFile 'README.md' ("# 枝览试用项目" + [Environment]::NewLine + $about + [Environment]::NewLine)
-Invoke-ZhiLanSampleGit add -- $orders $users 'web/src/api/orders.js' 'service/model/Order.java' 'README.md'
-Invoke-ZhiLanSampleGit commit -m 'feat(订单): 创建订单和客户列表'
-Write-ZhiLanSampleFile 'docs/使用说明.md' ("# 订单列表" + [Environment]::NewLine + "默认每页显示 10 条记录。" + [Environment]::NewLine)
-Invoke-ZhiLanSampleGit add -- 'docs/使用说明.md'
-Invoke-ZhiLanSampleGit commit -m 'docs(订单): 补充订单分页说明'
-Write-ZhiLanSampleFile 'web/src/styles/table.css' ("/* 表格示例。@author liy */" + [Environment]::NewLine + '.order-table { padding: 12px; }' + [Environment]::NewLine)
-Invoke-ZhiLanSampleGit add -- 'web/src/styles/table.css'
-Invoke-ZhiLanSampleGit commit -m 'style(订单): 增加表格内边距'
+Write-DiffPineSampleFile 'README.md' ("# DiffPine 试用项目" + [Environment]::NewLine + $about + [Environment]::NewLine)
+Invoke-DiffPineSampleGit add -- $orders $users 'web/src/api/orders.js' 'service/model/Order.java' 'README.md'
+Invoke-DiffPineSampleGit commit -m 'feat(订单): 创建订单和客户列表'
+Write-DiffPineSampleFile 'docs/使用说明.md' ("# 订单列表" + [Environment]::NewLine + "默认每页显示 10 条记录。" + [Environment]::NewLine)
+Invoke-DiffPineSampleGit add -- 'docs/使用说明.md'
+Invoke-DiffPineSampleGit commit -m 'docs(订单): 补充订单分页说明'
+Write-DiffPineSampleFile 'web/src/styles/table.css' ("/* 表格示例。@author liy */" + [Environment]::NewLine + '.order-table { padding: 12px; }' + [Environment]::NewLine)
+Invoke-DiffPineSampleGit add -- 'web/src/styles/table.css'
+Invoke-DiffPineSampleGit commit -m 'style(订单): 增加表格内边距'
 # 构造一个领先分支、一个落后分支和一个仅远端存在的分支。远端随示例一起移动。
 if ($WithRemote) {
     $previousProtocol = $env:GIT_ALLOW_PROTOCOL
     try {
         $env:GIT_ALLOW_PROTOCOL = 'file'
         $remote = '.git/演练远端.git'
-        Invoke-ZhiLanSampleGit init --bare -b main $remote
-        Invoke-ZhiLanSampleGit remote add origin $remote
-        Invoke-ZhiLanSampleGit branch main HEAD
-        Invoke-ZhiLanSampleGit branch 'feature/订单搜索' HEAD
-        Invoke-ZhiLanSampleGit switch --detach --quiet HEAD
-        Write-ZhiLanSampleFile 'docs/协作.md' ("# 同步成功" + [Environment]::NewLine + "这是模拟同事在 main 上添加的文件。" + [Environment]::NewLine)
-        Invoke-ZhiLanSampleGit add -- 'docs/协作.md'
-        Invoke-ZhiLanSampleGit commit -m 'docs(协作): 补充团队提交流程'
-        Invoke-ZhiLanSampleGit push --quiet --no-follow-tags origin 'HEAD:refs/heads/main' 'HEAD~2:refs/heads/feature/order-filter' 'HEAD~1:refs/heads/team/mobile'
-        Invoke-ZhiLanSampleGit switch --quiet feature/order-filter
-        Invoke-ZhiLanSampleGit branch --set-upstream-to=origin/feature/order-filter feature/order-filter
-        Invoke-ZhiLanSampleGit branch --set-upstream-to=origin/main main
+        Invoke-DiffPineSampleGit init --bare -b main $remote
+        Invoke-DiffPineSampleGit remote add origin $remote
+        Invoke-DiffPineSampleGit branch main HEAD
+        Invoke-DiffPineSampleGit branch 'feature/订单搜索' HEAD
+        Invoke-DiffPineSampleGit switch --detach --quiet HEAD
+        Write-DiffPineSampleFile 'docs/协作.md' ("# 同步成功" + [Environment]::NewLine + "这是模拟同事在 main 上添加的文件。" + [Environment]::NewLine)
+        Invoke-DiffPineSampleGit add -- 'docs/协作.md'
+        Invoke-DiffPineSampleGit commit -m 'docs(协作): 补充团队提交流程'
+        Invoke-DiffPineSampleGit push --quiet --no-follow-tags origin 'HEAD:refs/heads/main' 'HEAD~2:refs/heads/feature/order-filter' 'HEAD~1:refs/heads/team/mobile'
+        Invoke-DiffPineSampleGit switch --quiet feature/order-filter
+        Invoke-DiffPineSampleGit branch --set-upstream-to=origin/feature/order-filter feature/order-filter
+        Invoke-DiffPineSampleGit branch --set-upstream-to=origin/main main
     } finally { $env:GIT_ALLOW_PROTOCOL = $previousProtocol }
 }
-Invoke-ZhiLanSampleGit mv -- 'service/model/Order.java' 'service/model/OrderSummary.java'
-Write-ZhiLanSampleFile $users ("<!-- 客户列表。@author liy -->" + [Environment]::NewLine + '<template><h1>客户与订单</h1></template>' + [Environment]::NewLine)
-Invoke-ZhiLanSampleGit add -- $users
-Write-ZhiLanSampleFile $users ("<!-- 客户列表。@author liy -->" + [Environment]::NewLine + '<template><h1>客户与最近订单</h1></template>' + [Environment]::NewLine)
+Invoke-DiffPineSampleGit mv -- 'service/model/Order.java' 'service/model/OrderSummary.java'
+Write-DiffPineSampleFile $users ("<!-- 客户列表。@author liy -->" + [Environment]::NewLine + '<template><h1>客户与订单</h1></template>' + [Environment]::NewLine)
+Invoke-DiffPineSampleGit add -- $users
+Write-DiffPineSampleFile $users ("<!-- 客户列表。@author liy -->" + [Environment]::NewLine + '<template><h1>客户与最近订单</h1></template>' + [Environment]::NewLine)
 $edited = $list.Replace('ref(10)', 'ref(25)').Replace('const loading', "const status = ref('open')" + [Environment]::NewLine + 'const loading').Replace('pageSize: pageSize.value', 'pageSize: pageSize.value, status: status.value').Replace('<button @click="refresh">刷新</button>', '<button @click="refresh">查询订单</button>')
-Write-ZhiLanSampleFile $orders ($edited + [Environment]::NewLine)
-Write-ZhiLanSampleFile 'web/src/styles/table.css' ("/* 表格示例。@author liy */" + [Environment]::NewLine + '.order-table { padding: 18px; }' + [Environment]::NewLine)
-Write-ZhiLanSampleFile 'docs/使用说明.md' ("# 订单列表" + [Environment]::NewLine + "默认每页显示 25 条记录，支持按状态筛选。" + [Environment]::NewLine)
-Write-ZhiLanSampleFile 'docs/审阅清单.md' ("# 试用顺序" + [Environment]::NewLine + "1. 在目录树里比较两个 index.vue。" + [Environment]::NewLine + "2. 暂存订单页中的一个区块，检查提交预览。" + [Environment]::NewLine + "3. 丢弃一个未暂存改动，再从恢复记录找回。" + [Environment]::NewLine)
-Invoke-ZhiLanSampleGit status --short
+Write-DiffPineSampleFile $orders ($edited + [Environment]::NewLine)
+Write-DiffPineSampleFile 'web/src/styles/table.css' ("/* 表格示例。@author liy */" + [Environment]::NewLine + '.order-table { padding: 18px; }' + [Environment]::NewLine)
+Write-DiffPineSampleFile 'docs/使用说明.md' ("# 订单列表" + [Environment]::NewLine + "默认每页显示 25 条记录，支持按状态筛选。" + [Environment]::NewLine)
+Write-DiffPineSampleFile 'docs/审阅清单.md' ("# 试用顺序" + [Environment]::NewLine + "1. 在目录树里比较两个 index.vue。" + [Environment]::NewLine + "2. 暂存订单页中的一个区块，检查提交预览。" + [Environment]::NewLine + "3. 丢弃一个未暂存改动，再从恢复记录找回。" + [Environment]::NewLine)
+Invoke-DiffPineSampleGit status --short
 Write-Output "Sample: $Destination"

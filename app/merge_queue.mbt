@@ -1,7 +1,7 @@
 ///|
 /// 批量预填仅生成本机草稿。每次只比较一个文件，取消后不再读取后续文件。@author liy
 extern "js" fn prepared_draft(version : String, pieces : String) -> String =
-  #| (version, pieces) => window.zhilanMerge.prepare(version, JSON.parse(pieces))
+  #| (version, pieces) => window.diffpineMerge.prepare(version, JSON.parse(pieces))
 
 ///|
 struct DraftBatch {

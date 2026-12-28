@@ -8,7 +8,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Threading.Tasks;
 
-namespace ZhiLan
+namespace DiffPine
 {
     // 参数由桌面端定义，网页不能提交命令行或可执行文件路径。
     internal sealed class Request
@@ -72,10 +72,18 @@ namespace ZhiLan
         internal static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
         internal static readonly UTF8Encoding Strict = new UTF8Encoding(false, true);
 #if TEST
-        internal static readonly string Data = Path.Combine(Path.GetTempPath(), "ZhiLan-Checks-" + Guid.NewGuid().ToString("N"));
+        internal static readonly string Data = Path.Combine(Path.GetTempPath(), "DiffPine-Checks-" + Guid.NewGuid().ToString("N"));
 #else
-        internal static readonly string Data = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "ZhiLanGit");
+        internal static readonly string Data = DataDirectory(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
 #endif
+        // 已有安装继续使用原目录，避免复制或移动包含用户代码的备份和 WebView2 配置。
+        internal static string DataDirectory(string root)
+        {
+            string current = Path.Combine(root, "DiffPine");
+            string previous = Path.Combine(root, "ZhiLanGit");
+            return Directory.Exists(current) || !Directory.Exists(previous) ? current : previous;
+        }
+
         internal static readonly char[] Zero = { '\0' };
         internal static readonly string Exe = FindGit();
         internal readonly string Root;
@@ -142,7 +150,7 @@ namespace ZhiLan
 
         internal Result Exec(IEnumerable<string> args, byte[] input = null, int limit = 24 * 1024 * 1024, bool write = false)
         {
-            if (String.IsNullOrEmpty(Exe)) { throw new InvalidOperationException("未找到 Git for Windows，请先安装 Git 并重新打开枝览。"); }
+            if (String.IsNullOrEmpty(Exe)) { throw new InvalidOperationException("未找到 Git for Windows，请先安装 Git 并重新打开 DiffPine。"); }
             var options = new[] { "--no-pager", "--literal-pathspecs", "-c", "core.quotepath=false", "-c", "color.ui=false",
                 "-c", "core.fsmonitor=false", "-c", "log.showSignature=false", "-c", "diff.relative=false",
                 "-c", "i18n.logOutputEncoding=UTF-8" };

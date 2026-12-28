@@ -14,7 +14,7 @@ static moonbit_string_t copy_string(const uint16_t *data, int len) {
 }
 
 // 入参仅在回调期间借用，托管端的返回缓存只复制一次。
-moonbit_string_t zhilan_host(moonbit_string_t name, moonbit_string_t args) {
+moonbit_string_t diffpine_host(moonbit_string_t name, moonbit_string_t args) {
     int len = 0;
     const uint16_t *text = callback(name, Moonbit_array_length(name),
         args, Moonbit_array_length(args), &len);
@@ -22,7 +22,7 @@ moonbit_string_t zhilan_host(moonbit_string_t name, moonbit_string_t args) {
 }
 
 // 宿主串行进入，所有调用共享引擎初始化，无仓库级全局状态。
-__declspec(dllexport) moonbit_string_t zl_run(const uint16_t *text, int size,
+__declspec(dllexport) moonbit_string_t dp_run(const uint16_t *text, int size,
                                               host_fn host, int *length) {
     if (!initialized) { moonbit_init(); initialized = 1; }
     // 写入前重读快照时，宿主会同步调用同一解析器。返回后继续上一层回调。
@@ -34,6 +34,6 @@ __declspec(dllexport) moonbit_string_t zl_run(const uint16_t *text, int size,
     return output;
 }
 
-__declspec(dllexport) void zl_release(moonbit_string_t result) {
+__declspec(dllexport) void dp_release(moonbit_string_t result) {
     moonbit_decref(result);
 }

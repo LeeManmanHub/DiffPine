@@ -1,0 +1,39 @@
+<!-- DiffPine · 同一棵松树用于窗口、任务栏和应用内标志。@author liy -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>DiffPine</title>
+  <defs>
+    <linearGradient id="forest" x1=".22" y1="0" x2=".74" y2="1">
+      <stop stop-color="#126556"/>
+      <stop offset=".54" stop-color="#063E36"/>
+      <stop offset="1" stop-color="#032923"/>
+    </linearGradient>
+    <linearGradient id="needles" x1=".23" y1=".04" x2=".67" y2=".96">
+      <stop stop-color="#E1FFDA"/>
+      <stop offset=".48" stop-color="#8EFFCA"/>
+      <stop offset="1" stop-color="#32D9A1"/>
+    </linearGradient>
+    <linearGradient id="edge" x2="0" y2="1">
+      <stop stop-color="#BFFFEA" stop-opacity=".42"/>
+      <stop offset=".56" stop-color="#61BB99" stop-opacity=".11"/>
+      <stop offset="1" stop-color="#00150F" stop-opacity=".45"/>
+    </linearGradient>
+    <path id="tile" d="M128 1C185 1 213 1 234 22S255 71 255 128 255 213 234 234 185 255 128 255 43 255 22 234 1 185 1 128 1 43 22 22 71 1 128 1Z"/>
+    <path id="pine" d="M120 34Q128 24 136 34L178 86Q185 96 173 96H159L196 137Q204 147 191 147H174L213 187Q222 198 207 198H143V213Q143 223 133 223H123Q113 223 113 213V198H49Q34 198 43 187L82 147H65Q52 147 60 137L97 96H83Q71 96 78 86Z"/>
+  </defs>
+  <use href="#tile" fill="url(#forest)" stroke="url(#edge)" stroke-width="2"/>
+  <use href="#pine" y="5" fill="#001D18" opacity=".36"/>
+  <use href="#pine" fill="url(#needles)"/>
+  <path d="M128 29Q132 29 136 34L178 86Q185 96 173 96H159L196 137Q204 147 191 147H174L213 187Q222 198 207 198H143V213Q143 223 133 223H128Z" fill="#009B80" opacity=".17"/>
+  <!-- 主干上的两个提交节点与右侧分支组成 Git 图。 -->
+  <g fill="#053B33">
+    <path d="M128 88V176M128 162C128 143 160 155 160 131" fill="none" stroke="#053B33" stroke-width="13" stroke-linecap="round"/>
+    <circle cx="128" cy="88" r="15"/>
+    <circle cx="160" cy="131" r="14"/>
+    <circle cx="128" cy="176" r="15"/>
+  </g>
+  <g fill="#C4FFE0">
+    <circle cx="128" cy="88" r="6"/>
+    <circle cx="160" cy="131" r="5.5"/>
+    <circle cx="128" cy="176" r="6"/>
+  </g>
+</svg>

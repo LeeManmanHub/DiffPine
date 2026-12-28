@@ -1,5 +1,5 @@
 ///|
-/// 枝览的桌面状态和宿主协议。所有视图都以同一个仓库快照为基准。@author liy
+/// DiffPine 的桌面状态和宿主协议。所有视图都以同一个仓库快照为基准。@author liy
 #derive(@json.FromJson)
 struct Snapshot {
   root : String

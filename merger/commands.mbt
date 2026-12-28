@@ -348,7 +348,7 @@ fn Port::leave(self : Port, screen : Screen, exit : Bool) -> Unit {
   }
   (self.ask)(
     if exit {
-      "退出枝览前保存合并草稿吗？"
+      "退出 DiffPine 前保存合并草稿吗？"
     } else {
       "保留未应用的修改吗？"
     },

@@ -1,7 +1,7 @@
 import {
   "moonbitlang/core/json",
   "moonbitlang/core/string",
-  "liy/zhilan/gitcore",
+  "liy/diffpine/gitcore",
 }
 
 supported_targets = "-all+native"

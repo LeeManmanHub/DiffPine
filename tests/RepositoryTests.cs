@@ -5,7 +5,7 @@ using System.Linq;
 using System.Collections.Generic;
 using System.Web.Script.Serialization;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal static class RepositoryTests
     {
@@ -84,11 +84,20 @@ namespace ZhiLan
         {
             root = Path.Combine(Git.Data, "有 空格 [1] & ok");
             Directory.CreateDirectory(root);
+            // 使用隔离目录验证首次运行、从旧版升级和两份数据并存的选择。
+            string profiles = Path.Combine(Git.Data, "profiles");
+            string current = Path.Combine(profiles, "DiffPine");
+            string previous = Path.Combine(profiles, "ZhiLanGit");
+            Check(Git.DataDirectory(profiles) == current, "fresh DiffPine profile");
+            Directory.CreateDirectory(Path.Combine(previous, "MergeDrafts"));
+            Check(Git.DataDirectory(profiles) == previous, "preserve existing profile on upgrade");
+            Directory.CreateDirectory(current);
+            Check(Git.DataDirectory(profiles) == current, "respect existing DiffPine profile");
             Environment.SetEnvironmentVariable("GIT_CONFIG_GLOBAL", Path.Combine(Git.Data, "empty.gitconfig"));
             Environment.SetEnvironmentVariable("GIT_CONFIG_NOSYSTEM", "1");
             cli = new Git(root);
             cli.Write(new[] { "init", "-b", "main" });
-            cli.Write(new[] { "config", "user.name", "枝览 QA" });
+            cli.Write(new[] { "config", "user.name", "DiffPine QA" });
             cli.Write(new[] { "config", "user.email", "checks@example.invalid" });
             cli.Write(new[] { "config", "core.autocrlf", "false" });
             repo = new Repository(root);
@@ -222,7 +231,7 @@ namespace ZhiLan
             Directory.CreateDirectory(root);
             cli = new Git(root);
             cli.Write(new[] { "init", "-b", "main" });
-            cli.Write(new[] { "config", "user.name", "枝览 QA" });
+            cli.Write(new[] { "config", "user.name", "DiffPine QA" });
             cli.Write(new[] { "config", "user.email", "checks@example.invalid" });
             cli.Write(new[] { "config", "core.autocrlf", "true" });
             repo = new Repository(root);
@@ -299,7 +308,7 @@ namespace ZhiLan
             Check(snap.head != cli.Read("rev-parse","HEAD").Trim() && Read(keep)=="新改动\r\n","linked worktree independent commit");
             Check(Raw(Req("log",keep)).Contains("只在工作树提交"), "history path with literal pathspec");
             var author = Req("log");
-            author.query = "@枝览";
+            author.query = "@DiffPine";
             Check(Raw(author).Contains("只在工作树提交"), "history author filter");
         }
 
@@ -313,7 +322,7 @@ namespace ZhiLan
                 Console.WriteLine("PASS: " + count);
                 var target = Path.GetFullPath(Git.Data);
                 if (Path.GetDirectoryName(target).TrimEnd('\\').Equals(Path.GetTempPath().TrimEnd('\\'), StringComparison.OrdinalIgnoreCase)
-                    && Path.GetFileName(target).StartsWith("ZhiLan-Checks-", StringComparison.Ordinal))
+                    && Path.GetFileName(target).StartsWith("DiffPine-Checks-", StringComparison.Ordinal))
                 {
                     foreach (string item in Directory.GetFiles(target, "*", SearchOption.AllDirectories))
                     { File.SetAttributes(item, FileAttributes.Normal); }

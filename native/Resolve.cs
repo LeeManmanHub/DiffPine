@@ -4,7 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Text;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal sealed partial class Repository
     {

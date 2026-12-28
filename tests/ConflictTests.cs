@@ -3,7 +3,7 @@ using System;
 using System.IO;
 using System.Linq;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal static partial class SyncTests
     {

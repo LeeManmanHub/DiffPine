@@ -3,7 +3,7 @@ using System;
 using System.Runtime.InteropServices;
 using System.Web.Script.Serialization;
 
-namespace ZhiLan
+namespace DiffPine
 {
     internal static class Engine
     {
@@ -14,12 +14,12 @@ namespace ZhiLan
         [UnmanagedFunctionPointer(CallingConvention.Cdecl)]
         private delegate IntPtr Host(IntPtr name, int count, IntPtr args, int length, out int size);
 
-        [DllImport("ZhiLanCore.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode, ExactSpelling = true)]
+        [DllImport("DiffPineCore.dll", CallingConvention = CallingConvention.Cdecl, CharSet = CharSet.Unicode, ExactSpelling = true)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32)]
-        private static extern IntPtr zl_run(string json, int size, Host host, out int length);
-        [DllImport("ZhiLanCore.dll", CallingConvention = CallingConvention.Cdecl)]
+        private static extern IntPtr dp_run(string json, int size, Host host, out int length);
+        [DllImport("DiffPineCore.dll", CallingConvention = CallingConvention.Cdecl)]
         [DefaultDllImportSearchPaths(DllImportSearchPath.AssemblyDirectory | DllImportSearchPath.System32)]
-        private static extern void zl_release(IntPtr text);
+        private static extern void dp_release(IntPtr text);
 
         // 一次调用期间由托管端持有最近的回复，下一次回调或退出时释放。
         internal static string Run(object input, Func<string,string,string> execute = null)
@@ -42,14 +42,14 @@ namespace ZhiLan
                 try
                 {
                     int len;
-                    result = zl_run(data, data.Length, bridge, out len);
+                    result = dp_run(data, data.Length, bridge, out len);
                     string response = Marshal.PtrToStringUni(result, len);
                     if (response.StartsWith("+", StringComparison.Ordinal)) { return response.Substring(1); }
                     throw new InvalidOperationException(response.TrimStart('-'));
                 }
                 finally
                 {
-                    if (result != IntPtr.Zero) { zl_release(result); }
+                    if (result != IntPtr.Zero) { dp_release(result); }
                     Marshal.FreeHGlobal(buffer);
                     GC.KeepAlive(bridge);
                 }

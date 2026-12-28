@@ -1,7 +1,7 @@
 ///|
 /// 本机调用只接受宿主筛选的意图。Git 命令、选项和执行顺序由 MoonBit 构造。@author liy
 #borrow(name, data)
-extern "C" fn invoke(name : String, data : String) -> String = "zhilan_host"
+extern "C" fn invoke(name : String, data : String) -> String = "diffpine_host"
 
 ///|
 priv suberror Rejected {

@@ -1,5 +1,5 @@
 import {
-  "liy/zhilan/dom",
+  "liy/diffpine/dom",
   "moonbitlang/core/string",
 }
 

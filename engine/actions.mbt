@@ -182,7 +182,7 @@ fn undo(cmd : Command) -> String raise {
   }
   verify()
   write([
-    "update-ref", "-m", "zhilan: undo last local commit (keep index)", "HEAD", parent,
+    "update-ref", "-m", "diffpine: undo last local commit (keep index)", "HEAD", parent,
     id,
   ])
   "已撤销最近提交，代码保留在暂存区"

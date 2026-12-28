@@ -23,11 +23,11 @@ try {
     $out = "$PWD/_build/native/release/build"
     $cores = (Get-ChildItem -LiteralPath "$out/.mooncakes/moonbitlang/core" -Filter '*.core' -Recurse -File).FullName
     # 独立链接静态算法包，DLL 只在本机调用，无需运行时安装 SDK。
-    & moonc link-core @cores "$out/gitcore/gitcore.core" "$out/engine/engine.core" -main liy/zhilan/engine -target native -o "$out/engine.c" -exported_functions dispatch:engine_dispatch
+    & moonc link-core @cores "$out/gitcore/gitcore.core" "$out/engine/engine.core" -main liy/diffpine/engine -target native -o "$out/engine.c" -exported_functions dispatch:engine_dispatch
     if ($LASTEXITCODE) { throw 'MoonBit 原生链接失败。' }
     $rt = "$homeDir/lib/runtime"
-    & $zig cc -O2 -shared -fwrapv -fno-strict-aliasing -ffp-contract=off -DMOONBIT_ALLOCATOR=MOONBIT_ALLOCATOR_SYSTEM "-I$homeDir/include" "$out/engine.c" native/Engine.c "$rt/runtime.c" "$rt/env.c" "$rt/utf.c" "$rt/backtrace.c" -o "$CacheDir/ZhiLanCore.dll"
-    if ($LASTEXITCODE) { throw '生成 ZhiLanCore.dll 失败。' }
+    & $zig cc -O2 -shared -fwrapv -fno-strict-aliasing -ffp-contract=off -DMOONBIT_ALLOCATOR=MOONBIT_ALLOCATOR_SYSTEM "-I$homeDir/include" "$out/engine.c" native/Engine.c "$rt/runtime.c" "$rt/env.c" "$rt/utf.c" "$rt/backtrace.c" -o "$CacheDir/DiffPineCore.dll"
+    if ($LASTEXITCODE) { throw '生成 DiffPineCore.dll 失败。' }
 } finally {
     Pop-Location
     $env:ZIG_GLOBAL_CACHE_DIR = $oldCache

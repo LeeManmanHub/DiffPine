@@ -1,5 +1,5 @@
 import {
-  "liy/zhilan/gitcore",
+  "liy/diffpine/gitcore",
   "moonbitlang/core/json",
 }
 
