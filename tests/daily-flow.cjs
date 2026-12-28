@@ -195,4 +195,66 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
   await step('confirm');
   check(git('-c','core.quotepath=false','show','--format=','--name-only','HEAD').trim()===candidate &&
     !row(candidate) && !row(artifact) && text('.untracked-link').includes('疑似产物'), '提交只包含手动添加的新文件，保留产物浏览入口');
+
+  // 在本地样例上派发真正的 contextmenu 事件，核对写入、Git 的匹配结果和索引。@author liy
+  const menu = element => {
+    element.dispatchEvent(new w.MouseEvent('contextmenu',{bubbles:true,cancelable:true,button:2,clientX:250,clientY:220}));
+  };
+  const ignoreFile = path.join(repo,'.gitignore');
+  const rules = () => fs.readFileSync(ignoreFile,'utf8');
+  const others = () => git('-c','core.quotepath=false','ls-files','-o','--exclude-standard','-z').split('\0');
+  const putNew = name => {
+    fs.mkdirSync(path.dirname(path.join(repo,name)),{recursive:true});
+    fs.writeFileSync(path.join(repo,name),'test','utf8');
+  };
+  const scratch = "本地/草稿 [1].txt";
+  const similar = "本地/草稿 1.txt";
+  const sibling = "其他/草稿 [1].txt";
+  [scratch,similar,sibling,'module/target/classes/M.class','another/target/classes/X.class'].forEach(putNew);
+  fs.appendFileSync(path.join(repo,orders),'\n<!-- 触发修改 -->\n','utf8');
+  await step('refresh');
+  menu(row(orders));
+  check(get('[data-action=ignore-file]')?.disabled && text('#tree-menu').includes('Git 已跟踪'), '已跟踪文件说明原因，不取消跟踪');
+  w.document.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  check(get('#tree-menu').hidden,'Esc 关闭右键菜单');
+  menu(row(scratch));
+  click('ignore-file',scratch);
+  check(mode('confirm') && text('dialog').includes('/本地/草稿 \\[1\\].txt') && !fs.existsSync(ignoreFile),'预览字面规则，未提前创建文件');
+  click('dismiss');
+  check(!fs.existsSync(ignoreFile) && row(scratch),'取消忽略不改变工作区');
+  menu(row(scratch));
+  click('ignore-file',scratch);
+  await step('confirm');
+  check(rules()==='/本地/草稿 \\[1\\].txt\n' && !others().includes(scratch) && !row(scratch) && row(sibling) && row(similar),
+    '新建根目录 .gitignore 并正确处理中文、空格与方括号，同名及近似文件仍可见');
+  check(fs.existsSync(path.join(repo,scratch)) && row('.gitignore') && !staged(),'保留原文件且不自动暂存');
+  menu(row('.gitignore'));
+  check(get('[data-action=ignore-file]')?.disabled,'根目录 .gitignore 不能忽略自身');
+  w.document.body.dispatchEvent(new w.MouseEvent('pointerdown',{bubbles:true}));
+  check(get('#tree-menu').hidden,'点菜单以外区域关闭');
+  const beforeRules = rules().trim()+'\r\n# 保留本机注释';
+  fs.writeFileSync(ignoreFile,beforeRules,'utf8');
+  await step('refresh');
+  await step('browse-new');
+  fill('filter','Order.class');
+  await waitFor(()=>true);
+  menu(get('[data-action=read-dir][data-value="module/target/classes"]'));
+  click('ignore-folder','module/target');
+  check(text('dialog').includes('/module/target/') && text('dialog').includes('2 个未跟踪文件'), '紧凑目录可选择上级，确认范围包含筛选外的新文件');
+  await step('confirm');
+  check(rules()===beforeRules+'\r\n/module/target/\r\n' && fs.existsSync(path.join(repo,artifact)) &&
+    !others().includes(artifact) && others().includes('another/target/classes/X.class') && !staged(),
+    '追加目录规则保留注释和 CRLF，不影响相邻模块');
+  putNew('module/target/later.ts');
+  check(!others().includes('module/target/later.ts'),'以后新增的目录内容自动忽略');
+  await step('back-changes');
+  await step('refresh');
+  check(!row(scratch) && row(similar) && row(orders), '刷新后忽略规则持续生效');
+  const override = rules()+'/本地/草稿 1.txt\r\n!/本地/草稿 1.txt\r\n';
+  fs.writeFileSync(ignoreFile,override,'utf8');
+  await step('refresh');
+  menu(row(similar));
+  click('ignore-file',similar);
+  await step('confirm');
+  check(rules()===override && row(similar) && text('#toast').includes('例外规则'), '已有规则与例外冲突时不重复写入，提示检查');
 };

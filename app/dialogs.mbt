@@ -173,7 +173,7 @@ fn settings() -> Unit {
     out.write_string("<span>\{pair.0}<kbd>\{pair.1}</kbd></span>")
   }
   out.write_string(
-    "</div><p class='subtle'>DiffPine 0.6.2　·　MoonBit / Windows x64<br>普通提交只写入本地。克隆、获取、拉取和推送由你主动发起。</p>",
+    "</div><p class='subtle'>DiffPine 0.6.3　·　MoonBit / Windows x64<br>普通提交只写入本地。克隆、获取、拉取和推送由你主动发起。</p>",
   )
   modal("settings", "显示与快捷键", out.to_string())
 }

@@ -153,6 +153,7 @@ fn Command::execute(self : Command) -> String raise {
     "fetch" => fetch_branches(self)
     "syncPreview" => Json(inspect_sync(self)).stringify()
     "syncApply" => apply_sync(self)
+    "ignorePath" => ignore_path(self)
     "stage" | "unstage" => select_files(self)
     "commit" => commit(self, false)
     "undo" => undo(self)
@@ -170,4 +171,22 @@ pub fn dispatch(input : String) -> String {
     Rejected(message) => "-" + message
     _ => "-无法解析本机 Git 数据，请刷新后重试。"
   }
+}
+
+///|
+/// 宿主已刷新仓库。仅用快照里仍可忽略的项生成规则，拒绝前端传入任意文件内容。@author liy
+fn ignore_path(cmd : Command) -> String raise {
+  let folder = cmd.kind == "folder"
+  guard folder || cmd.kind == "file" else { raise Rejected(stale) }
+  guard @gitcore.ignore_rule(cmd.path, folder) is Some(rule) else {
+    raise Rejected("无法为这个路径生成忽略规则。")
+  }
+  let files = parse_status(cmd.raw)
+  guard files.any(f => @gitcore.ignore_matches(f, cmd.path, folder)) else {
+    raise Rejected(stale)
+  }
+  if files.any(f => f.path.to_lower() == ".gitignore" && (f.x == "D" || f.y == "D")) {
+    raise Rejected("根目录的 .gitignore 正在删除，请先处理该改动。")
+  }
+  host("appendIgnore", rule)
 }

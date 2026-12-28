@@ -117,7 +117,7 @@ fn show_folder(out : StringBuilder, first : Folder, level : Int32) -> Unit {
   let attr = action("fold", dir.path)
   let name = h(dir.path)
   out.write_string(
-    "<div class='row directory' style='--level:\{level}' title='\{name} · \{dir.seen}/\{dir.count} 已审阅'>",
+    "<div class='row directory' data-first='\{h(first.path)}' style='--level:\{level}' title='\{name} · \{dir.seen}/\{dir.count} 已审阅'>",
   )
   out.write_string(
     "<button class='space' \{attr} aria-expanded='\{!collapsed}' aria-label='展开或折叠 \{name}'>\{icon(chevron)}</button>",

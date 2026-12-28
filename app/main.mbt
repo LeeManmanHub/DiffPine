@@ -31,6 +31,10 @@ fn event(key : String, data : String) -> Unit {
     "point-live" => compare_points(data, "")
     "point-select" => point_select(data)
     "point-folder" | "point-file" | "point-block" => point_restore(key, data)
+    "tree-menu" => tree_menu(data)
+    "ignore-file" | "ignore-folder" =>
+      confirm_ignore(data, key == "ignore-folder")
+    "copy-path" => copy_text(data)
     "browse-new" => show_artifacts(true)
     "back-changes" => show_artifacts(false)
     "new-prev" => turn_page(work.offset - 100)

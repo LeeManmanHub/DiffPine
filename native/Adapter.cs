@@ -40,6 +40,7 @@ namespace DiffPine
                         ChangeIndex(req, req.paths.Distinct(StringComparer.Ordinal).Select(p => current.Files[p]),
                             () => git.Write(index.args, Git.Strict.GetBytes(String.Join("\0", index.paths) + "\0")));
                         return "";
+                    case "appendIgnore": return AppendIgnore(data);
                     case "digest": return Git.Digest(data);
                     case "path": Local(data, false); return "";
                     case "display": return DisplayRemote(data);

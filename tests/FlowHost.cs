@@ -22,7 +22,7 @@ namespace DiffPine
                 case "conflict": case "saveDraft": case "resolve": case "finishMerge": case "abortMerge":
                 case "pointList": case "pointCompare": case "pointCreate": case "pointDiff": case "pointRestore": case "pointDelete":
                 case "shelves": case "shelfFiles": case "shelfSave": case "shelfApply": case "remoteEdit":
-                case "hunk": case "lines": case "commit": case "stage": case "unstage":
+                case "hunk": case "lines": case "commit": case "stage": case "unstage": case "ignorePath":
                 case "branches": case "switch": case "fetch": case "syncPreview": case "syncApply":
                     return repo.Dispatch(req);
                 default: throw new InvalidOperationException("不在分支流程测试范围内");

@@ -37,6 +37,7 @@ namespace DiffPine
                 case "pointRestore": notice = RestorePoint(req); break;
                 case "syncPreview": return InspectSync(req);
                 case "syncApply": notice = ApplySync(req); break;
+                case "ignorePath": notice = Execute(req); break;
                 case "remoteEdit": pendingSync = null; notice = Execute(req); break;
                 case "shelfSave": case "shelfApply":
                 case "fetch": case "switch": case "stage": case "unstage":
@@ -48,7 +49,14 @@ namespace DiffPine
                 case "recover": Recover(req.ticket); notice = "已恢复回滚前的状态"; break;
                 default: throw new InvalidOperationException("未知操作。");
             }
-            return new { snapshot = Refresh(), notice };
+            var snapshot = Refresh();
+            if (req.action == "ignorePath" && System.Linq.Enumerable.Any(snapshot.Files.Values, entry =>
+                entry.X == "?" && entry.Y == "?" && (req.kind == "folder"
+                    ? entry.Path.StartsWith(req.path + "/", StringComparison.Ordinal) : entry.Path == req.path)))
+            {
+                notice = "规则已在根目录的 .gitignore 中，仍有文件未被忽略，请检查子目录规则或例外规则。";
+            }
+            return new { snapshot, notice };
         }
     }
 }

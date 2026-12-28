@@ -41,6 +41,9 @@ fn keep_search(region : Node, focus : Node, html : String) -> Bool {
 
 ///|
 fn put(id : String, html : String) -> Unit {
+  if id == "explorer" || id == "dialog" {
+    hide_tree_menu()
+  }
   let region = by_id(id)
   let focus = @dom.active()
   let name = focus.str("id")

@@ -2,6 +2,7 @@
 /// 键盘、输入法和文件点击只路由为已定义的界面动作。@author liy
 fn on_click(event : Event) -> Unit {
   let button = event.target().closest("button[data-action]")
+  hide_tree_menu()
   let previous = channel.previous
   channel.previous = ""
   if !button.exists() || button.flag("disabled") {
@@ -110,6 +111,9 @@ let bindings : KeyState = { current: @shortcuts.bindings(""), }
 
 ///|
 fn keydown(e : Event) -> Unit {
+  if menu_key(e) {
+    return
+  }
   if channel.composing ||
     e.flag("isComposing") ||
     e.number("keyCode") == 229.0 ||
@@ -170,6 +174,7 @@ extern "js" fn has_focus() -> Bool =
 ///|
 fn bind_events() -> Unit {
   let dialog = by_id("dialog")
+  bind_tree_menu()
   @dom.on_document("click", on_click)
   dialog.on("cancel", fn(event) {
     event.prevent()
