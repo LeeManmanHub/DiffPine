@@ -144,23 +144,55 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
   fs.mkdirSync(path.dirname(path.join(repo,artifact)),{recursive:true});
   fs.writeFileSync(path.join(repo,artifact),'test','utf8');
   await step('refresh');
-  check(!get('[data-action=select][data-value="'+artifact+'"]') && !get('[data-action=select][data-value="'+candidate+'"]') &&
-    text('.untracked-link').includes('待确认 1'), '默认改动区收起所有未跟踪文件');
-  await step('toggle-dir','');
+  const row = file => get('[data-action=select][data-value="'+file+'"]');
   const staged = () => git('-c','core.quotepath=false','diff','--cached','--name-only');
-  check(staged().includes(orders) && !staged().includes(candidate) && !staged().includes(artifact),'真实全选暂存跳过未跟踪文件');
+  check(!row(artifact) && row(candidate) && row(orders) && text('.untracked-link').includes('疑似产物1'),
+    '默认改动区显示普通新文件，单独收起产物');
+  await step('select',candidate);
+  check(text('[data-action=stage-one]')==='添加到 Git' && !staged().includes(candidate), '预览新文件不会自动暂存');
+  click('toggle-dir','');
+  check(mode('confirm') && text('dialog').includes(candidate) && !text('dialog').includes(artifact) && !staged().includes(candidate),
+    '批量暂存先核对清单，跳过疑似产物');
+  click('dismiss');
+  await step('stage-one');
+  check(staged().includes(candidate) && !staged().includes(artifact) && text('.file.active .status')==='A','手动添加到 Git 后仍留在原位置');
+  await step('toggle-file',candidate);
+  check(!staged().includes(candidate) && row(candidate) && fs.existsSync(path.join(repo,candidate)), '取消暂存保留新文件及其工作区入口');
+  await step('toggle-file',orders);
+  fill('message','test: 单独提交已跟踪文件');
+  click('commit');
+  check(text('dialog').includes('1 个未跟踪文件不会提交') && text('dialog').includes(path.basename(candidate)) &&
+    !text('.commit-list').includes(candidate) && !text('dialog').includes(artifact), '提交提醒未加入的新文件，排除产物与未暂存内容');
+  click('dismiss');
+  click('toggle-dir','');
+  check(mode('confirm') && text('dialog').includes(candidate), '批量勾选只剩一个新文件时也需要确认');
+  await step('confirm');
+  check(staged().includes(orders) && staged().includes(candidate) && !staged().includes(artifact),'确认后全选仅暂存主树内的文件');
+  await step('toggle-file',candidate);
   await step('browse-new');
-  check(get('[data-action=select][data-value="'+candidate+'"]') && text('#range-warning').includes('改动区已有'), '浏览待确认文件，保留原暂存范围提醒');
-  await step('work-group','generated');
-  check(text('.file').includes('Order.class') && text('.review-progress').includes('0 / 1'),'疑似产物独立显示及计数');
+  check(text('#range-warning').includes('改动区已有') && text('.file').includes('Order.class') && text('.review-progress').includes('0 / 1'),
+    '疑似产物独立显示及计数，保留暂存范围提醒');
   click('toggle-file',artifact);
   check(mode('confirm') && text('dialog').includes(artifact) && !staged().includes(artifact),'疑似产物暂存前必须明确确认');
   click('dismiss');
   click('file-rules');
   fill('keep-path','Order.class');
   await step('save-file-rules');
-  check(w.document.querySelectorAll('.file').length===2 && !staged().includes(artifact), '分类调整只改变视图');
+  check(row(artifact) && row(candidate) && row(orders) && !staged().includes(artifact), '分类调整只改变视图');
+  click('file-rules');
+  fill('keep-path','');
+  await step('save-file-rules');
+  check(!row(artifact) && row(candidate), '恢复规则后只收起疑似产物');
+  await step('commit');
+  await step('confirm');
+  check(!git('-c','core.quotepath=false','show','--format=','--name-only','HEAD').includes(candidate) && row(candidate) && !row(artifact) &&
+    git('-c','core.quotepath=false','ls-files','--others','--exclude-standard').includes(candidate), '实际提交后未添加的新文件仍在主树中');
   await step('toggle-file',candidate);
-  await step('work-group','tracked');
-  check(staged().includes(candidate) && !staged().includes(artifact) && text('#explorer').includes('审阅清单.md'),'显式暂存新文件后进入主改动列表');
+  check(staged().includes(candidate) && !staged().includes(artifact) && row(candidate), '从树中直接勾选新文件加入暂存');
+  fill('message','test: 提交已添加的新文件');
+  click('commit');
+  check(!text('dialog').includes('未跟踪文件不会提交') && text('.commit-list').includes(candidate), '添加后提交清单包含新文件且不再提醒');
+  await step('confirm');
+  check(git('-c','core.quotepath=false','show','--format=','--name-only','HEAD').trim()===candidate &&
+    !row(candidate) && !row(artifact) && text('.untracked-link').includes('疑似产物'), '提交只包含手动添加的新文件，保留产物浏览入口');
 };

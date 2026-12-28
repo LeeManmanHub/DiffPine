@@ -1,7 +1,7 @@
 ///|
 /// Git 的完整状态始终保留。仅在工作区按跟踪状态组织显示、导航和批量暂存范围。@author liy
 struct WorkGroups {
-  tracked : Array[Change]
+  changes : Array[Change]
   candidates : Array[Change]
   generated : Array[Change]
   reasons : Map[String, String]
@@ -10,15 +10,15 @@ struct WorkGroups {
 ///|
 struct WorkView {
   mut groups : WorkGroups
-  mut mode : String
+  mut artifacts : Bool
   mut offset : Int32
   mut matches : Int32
 }
 
 ///|
 let work : WorkView = {
-  groups: { tracked: [], candidates: [], generated: [], reasons: {}, },
-  mode: "tracked",
+  groups: { changes: [], candidates: [], generated: [], reasons: {}, },
+  artifacts: false,
   offset: 0,
   matches: 0,
 }
@@ -128,13 +128,19 @@ fn fragments(raw : String) -> Array[String] {
 }
 
 ///|
+/// 只有 Git 双列状态均为问号才是尚未加入索引的新文件。@author liy
+fn is_untracked(file : Change) -> Bool {
+  file.x == "?" && file.y == "?"
+}
+
+///|
 fn group_work(
   files : Array[Change],
   include_rules : String,
   exclude : String,
 ) -> WorkGroups {
   let groups : WorkGroups = {
-    tracked: [],
+    changes: [],
     candidates: [],
     generated: [],
     reasons: {},
@@ -142,10 +148,10 @@ fn group_work(
   let unknown = []
   for f in files {
     // 暂存删除后同名文件又出现的 D? 状态也必须保留在主列表。
-    if f.x == "?" && f.y == "?" {
+    if is_untracked(f) {
       unknown.push(f)
     } else {
-      groups.tracked.push(f)
+      groups.changes.push(f)
     }
   }
   let roots = generated_roots(unknown)
@@ -162,6 +168,7 @@ fn group_work(
     }
     if reason == "" {
       groups.candidates.push(f)
+      groups.changes.push(f)
     } else {
       groups.generated.push(f)
       groups.reasons[f.path] = reason
@@ -177,52 +184,40 @@ fn regroup() -> Unit {
     load("keep:" + app.repo.root),
     load("skip:" + app.repo.root),
   )
-  if working_group().is_empty() {
-    work.mode = "tracked"
+  if work.groups.generated.is_empty() {
+    work.artifacts = false
   }
 }
 
 ///|
 fn working_group() -> Array[Change] {
-  match work.mode {
-    "candidates" => work.groups.candidates
-    "generated" => work.groups.generated
-    _ => work.groups.tracked
+  if work.artifacts {
+    work.groups.generated
+  } else {
+    work.groups.changes
   }
 }
 
 ///|
-fn browsing_new() -> Bool {
-  app.tab == "work" && work.mode != "tracked"
+fn browsing_artifacts() -> Bool {
+  app.tab == "work" && work.artifacts
 }
 
 ///|
-fn untracked_count() -> Int32 {
-  work.groups.candidates.length() + work.groups.generated.length()
-}
-
-///|
-fn show_group(mode : String) -> Unit {
+fn show_artifacts(show : Bool) -> Unit {
   if app.tab != "work" {
     return
   }
-  let previous = app.focus
-  if work.mode == "tracked" {
-    app.selections["tracked"] = previous
-  }
-  work.mode = mode
-  if working_group().is_empty() {
-    work.mode = "tracked"
-  }
+  work.artifacts = show && !work.groups.generated.is_empty()
   clear_filter()
   app.folded.clear()
   effect("reset", "file-scroll")
   update_seen()
   choose_visible(
-    if work.mode == "tracked" {
-      app.selections.get_or_default("tracked", "")
+    if work.artifacts {
+      ""
     } else {
-      previous
+      app.selections.get_or_default("work", "")
     },
     force=true,
     reveal=true,
@@ -231,15 +226,24 @@ fn show_group(mode : String) -> Unit {
 }
 
 ///|
-fn untracked_bar() -> String {
-  if app.tab != "work" || untracked_count() == 0 {
+/// 主树只折叠疑似产物。即使当前没有产物，也能调整新文件分类规则。
+fn artifact_bar() -> String {
+  let count = work.groups.generated.length()
+  if app.tab != "work" || (count == 0 && work.groups.candidates.is_empty()) {
     return ""
   }
-  let count = work.groups.candidates.length()
-  if !browsing_new() {
-    return "<button class='untracked-link' \{action("browse-new","")} title='未跟踪文件单独管理，不参与改动文件全选'>\{icon("folder")}<b>未跟踪文件</b><span>\{untracked_count()}</span><em>待确认 \{count}</em>浏览\{icon("right")}</button>"
+  let rules = button(
+    "file-rules", "settings", "", "未跟踪文件分类规则",
+  )
+  if browsing_artifacts() {
+    return "<div class='new-tabs'>\{button("back-changes","undo","返回改动","返回改动文件")}\{rules}</div>"
   }
-  "<div class='new-tabs'>\{button("work-group","undo","返回改动","返回改动文件",data="tracked")}\{button("work-group","","待确认 \{count}","待确认的新文件",data="candidates",cls=active(work.mode=="candidates"),off=count==0)}\{button("work-group","","疑似产物 \{work.groups.generated.length()}","疑似构建产物和本机配置",data="generated",cls=active(work.mode=="generated"),off=work.groups.generated.is_empty())}\{button("file-rules","settings","","未跟踪文件分类规则")}</div>"
+  let link = if count > 0 {
+    "<button class='untracked-link' \{action("browse-new","")} title='浏览疑似产物，不参与改动文件全选'>\{icon("folder")}<b>疑似产物</b><span>\{count}</span>浏览\{icon("right")}</button>"
+  } else {
+    "<span>未跟踪文件分类规则</span>"
+  }
+  "<div class='artifact-bar'>\{link}\{rules}</div>"
 }
 
 ///|
@@ -248,7 +252,7 @@ fn file_rules() -> Unit {
   let body = "<p>只给未跟踪文件分类。自动识别 IDE 配置、target、node_modules、日志、编译缓存和带散列资源的静态输出。疑似产物仍可查看和逐个暂存。</p>" +
     input_row(
       "keep-path",
-      "优先放入待确认",
+      "优先显示在改动文件",
       "例如 tools/build/ | project.iml",
       initial=load("keep:" + root),
     ) +
@@ -275,13 +279,7 @@ fn save_file_rules() -> Unit {
   save("skip:" + root, value("skip-path"))
   close_dialog()
   regroup()
-  show_group(
-    if work.groups.candidates.is_empty() {
-      "generated"
-    } else {
-      "candidates"
-    },
-  )
+  show_artifacts(false)
 }
 
 ///|
@@ -294,7 +292,7 @@ fn new_page(files : Array[Change], offset : Int32) -> (Int32, Array[Change]) {
 ///|
 fn visible_files() -> Array[Change] {
   let files = filtered_files()
-  if !browsing_new() {
+  if !browsing_artifacts() {
     return files
   }
   work.matches = files.length()
@@ -305,7 +303,7 @@ fn visible_files() -> Array[Change] {
 
 ///|
 fn group_pager() -> String {
-  if !browsing_new() || work.matches <= 100 {
+  if !browsing_artifacts() || work.matches <= 100 {
     return ""
   }
   let end = (work.offset + 100).min(work.matches)
@@ -314,7 +312,7 @@ fn group_pager() -> String {
 
 ///|
 fn turn_page(offset : Int32, prefer~ : String = "") -> Unit {
-  if !browsing_new() {
+  if !browsing_artifacts() {
     return
   }
   work.offset = offset

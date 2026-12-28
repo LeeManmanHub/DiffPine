@@ -1,6 +1,11 @@
 ///|
 /// 文件树渲染。目录勾选、展开、选择文件是三个互相独立的操作。@author liy
-fn checkbox(state : String, path : String, dir : Bool) -> String {
+fn checkbox(
+  state : String,
+  path : String,
+  dir : Bool,
+  fresh~ : Bool = false,
+) -> String {
   if is_past() {
     return ""
   }
@@ -18,7 +23,14 @@ fn checkbox(state : String, path : String, dir : Bool) -> String {
   let tip = match state {
     "mixed" => "部分已暂存，点击暂存其余内容"
     "locked" => "只读"
-    _ => if state == "on" || is_index() { "取消暂存" } else { "暂存" }
+    _ =>
+      if fresh {
+        "添加到 Git"
+      } else if state == "on" || is_index() {
+        "取消暂存"
+      } else {
+        "暂存"
+      }
   }
   let locked = state == "locked" || read_only()
   "<button class='check \{state}' role='checkbox' aria-checked='\{checked}' title='\{tip}' aria-label='\{tip} \{h(path)}' \{action(key,path)}\{disabled(locked)}>\{icon(glyph)}</button>"
@@ -45,7 +57,7 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
     "off"
   }
   let seen = app.seen.get_or_default(path, false)
-  let desc = if browsing_new() && work.mode == "generated" {
+  let desc = if browsing_artifacts() {
     path + " · " + work.groups.reasons.get_or_default(path, "")
   } else if file.old == "" {
     path
@@ -55,7 +67,9 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
   out.write_string(
     "<div class='row file\{active(in_reader(path) || (path == app.focus && reader.files.is_empty()))}' style='--level:\{level}' title='\{h(desc)} · \{status_name(code)}'>",
   )
-  out.write_string("<span class='space'></span>\{checkbox(state,path,false)}")
+  out.write_string(
+    "<span class='space'></span>\{checkbox(state,path,false,fresh=is_untracked(file))}",
+  )
   let entry = if file.conflict() && !is_past() {
     " data-unmerged='1'"
   } else {
@@ -77,7 +91,11 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
       "<span class='seen' title='已审阅'>\{icon("check")}</span>",
     )
   }
-  out.write_string(badge(code))
+  if is_untracked(file) {
+    out.write_string("<span class='status st-new fresh-file'>未跟踪</span>")
+  } else {
+    out.write_string(badge(code))
+  }
   out.write_string("</button></div>")
 }
 
@@ -145,12 +163,12 @@ fn render_tree() -> Unit {
     "本次变更"
   } else if is_index() {
     "已暂存"
-  } else if browsing_new() {
-    "未跟踪"
+  } else if browsing_artifacts() {
+    "疑似产物"
   } else {
     "改动文件"
   }
-  let stats = if browsing_new() {
+  let stats = if browsing_artifacts() {
     "\{work.matches}"
   } else if count == tree.count {
     "\{count}"
@@ -217,16 +235,17 @@ fn render_tree() -> Unit {
     filter_option("fresh", "首次审阅") +
     filter_option("done", "已审阅"),
   )
-  if !is_index() && !is_past() && !browsing_new() {
+  if !is_index() && !is_past() && !browsing_artifacts() {
     out.write_string(
       filter_option("pending", "未暂存") +
       filter_option("staged", "已暂存") +
       filter_option("partial", "部分暂存") +
+      filter_option("untracked", "未跟踪") +
       filter_option("new", "已添加"),
     )
   }
   out.write_string(
-    "</select></div>\{review_bar()}\{if browsing_new() {untracked_bar()+group_pager()} else {""}}<div class='scroll tree-scroll' id='file-scroll' data-keep>",
+    "</select></div>\{review_bar()}\{if browsing_artifacts() {artifact_bar()+group_pager()} else {""}}<div class='scroll tree-scroll' id='file-scroll' data-keep>",
   )
   if files.is_empty() {
     if app.history_loading {
@@ -237,7 +256,7 @@ fn render_tree() -> Unit {
       )
     } else {
       out.write_string(
-        "<div class='no-results'>\{if is_index() { "勾选文件后会显示在这里" } else if is_past() { "没有文件改动" } else if untracked_count()>0 {"没有已跟踪的改动"} else { "没有待提交的文件" }}</div>",
+        "<div class='no-results'>\{if is_index() { "勾选文件后会显示在这里" } else if is_past() { "没有文件改动" } else if !work.groups.generated.is_empty() {"只有疑似产物"} else { "没有待提交的文件" }}</div>",
       )
     }
   } else if review.modules {
@@ -251,8 +270,8 @@ fn render_tree() -> Unit {
     show_children(out, tree, 0)
   }
   out.write_string("</div>")
-  if !browsing_new() {
-    out.write_string(untracked_bar())
+  if !browsing_artifacts() {
+    out.write_string(artifact_bar())
   }
   put("explorer", out.to_string())
 }

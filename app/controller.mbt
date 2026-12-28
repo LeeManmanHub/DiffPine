@@ -88,7 +88,7 @@ fn pick_file(
   let changed = app.focus != path || reading
   app.focus = path
   if path != "" {
-    if !browsing_new() {
+    if !browsing_artifacts() {
       app.selections[app.tab] = path
     }
     if reveal {
@@ -194,7 +194,7 @@ fn direction(step : Int32, unseen : Bool) -> Unit {
       return
     }
   }
-  if unseen && browsing_new() && work.matches > 100 {
+  if unseen && browsing_artifacts() && work.matches > 100 {
     for i, file in filtered_files() {
       if !app.seen.contains(file.path) {
         turn_page(i / 100 * 100, prefer=file.path)
@@ -383,7 +383,7 @@ fn switch_tab(tab : String) -> Unit {
   end_reader()
   let previous = app.focus
   app.tab = tab
-  work.mode = "tracked"
+  work.artifacts = false
   review.pending = false
   app.epoch += 1
   app.log_serial += 1
@@ -453,9 +453,9 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
   }
   app.repo = snap
   app.files = parse_status(snap.raw)
-  let old_group = work.mode
+  let old_group = work.artifacts
   regroup()
-  if old_group != work.mode {
+  if old_group != work.artifacts {
     clear_filter()
     app.folded.clear()
     effect("reset", "file-scroll")

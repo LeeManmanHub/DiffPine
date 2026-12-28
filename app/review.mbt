@@ -228,7 +228,7 @@ fn init_review() -> Unit {
 
 ///|
 fn remember_position() -> Unit {
-  if browsing_new() ||
+  if browsing_artifacts() ||
     app.focus == "" ||
     app.loading ||
     !reader.files.is_empty() {

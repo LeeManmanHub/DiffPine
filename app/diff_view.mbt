@@ -385,6 +385,8 @@ fn file_toolbar(out : StringBuilder, file : Change) -> Unit {
         },
         if index {
           "取消暂存"
+        } else if is_untracked(file) {
+          "添加到 Git"
         } else {
           "暂存文件"
         },
@@ -595,21 +597,21 @@ fn render_review() -> Unit {
             cls="outlined center",
           ),
         )
-      } else if untracked_count() > 0 {
+      } else if !work.groups.generated.is_empty() {
         out.write_string(
           empty(
             "folder",
-            "没有已跟踪的改动",
+            "只有疑似产物",
             "另有 " +
-            untracked_count().to_string() +
-            " 个未跟踪文件。可单独查看并选择需要提交的新文件。",
+            work.groups.generated.length().to_string() +
+            " 个未跟踪文件被归为疑似产物，可逐个检查或调整分类。",
           ),
         )
         out.write_string(
           button(
             "browse-new",
             "folder-open",
-            "浏览未跟踪文件",
+            "浏览疑似产物",
             "",
             cls="outlined center",
           ),

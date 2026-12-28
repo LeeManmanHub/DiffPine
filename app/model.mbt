@@ -265,7 +265,8 @@ fn filtered_files() -> Array[Change] {
       "pending" => f.pending()
       "partial" => f.partial()
       "staged" => f.staged()
-      "new" => f.kind(false) == "?" || f.kind(false) == "A"
+      "untracked" => is_untracked(f)
+      "new" => f.x == "A" && !f.conflict()
       _ => true
     })
   })

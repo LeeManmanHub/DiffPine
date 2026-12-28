@@ -22,7 +22,7 @@ fn write_git(operation : String, payload : Json) -> Unit {
 }
 
 ///|
-fn stage(files : Array[Change], adding : Bool) -> Unit {
+fn stage(files : Array[Change], adding : Bool, bulk~ : Bool = false) -> Unit {
   let selected = files.filter(f => if adding { f.pending() } else { f.staged() })
   if selected.is_empty() {
     return
@@ -30,20 +30,23 @@ fn stage(files : Array[Change], adding : Bool) -> Unit {
   let paths = selected.map(f => f.path)
   let op = if adding { "stage" } else { "unstage" }
   let start = () => write_git(op, { "paths": Json(paths) })
-  if adding &&
-    browsing_new() &&
-    (work.mode == "generated" || paths.length() > 1) {
-    let note = if work.mode == "generated" {
+  // 目录勾选即使只命中一个新文件，也要核对明确的路径列表。@author liy
+  let fresh = selected.filter(is_untracked).length()
+  if adding && fresh > 0 && (browsing_artifacts() || bulk) {
+    let mut note = if browsing_artifacts() {
       "可能包含构建输出、日志或本机配置。请确认这些文件确实需要加入版本控制。"
     } else {
-      "只暂存当前选择的未跟踪文件，其他分组保持不变。"
+      "其中有 \{fresh} 个未跟踪文件，确认后会一起添加到 Git。"
+    }
+    if selected.any(f => f.partial()) {
+      note += "部分暂存的文件将先备份原暂存版本，再暂存全部内容。"
     }
     confirm(
-      "暂存 \{paths.length()} 个未跟踪文件？",
+      "暂存 \{paths.length()} 个文件？",
       confirm_path(paths.join("\n"), note),
       "确认暂存",
       start,
-      danger=work.mode == "generated",
+      danger=browsing_artifacts(),
     )
   } else if selected.any(f => f.partial()) {
     let what = if adding {
@@ -80,14 +83,14 @@ fn toggle_folder(folder : String) -> Unit {
   let files = visible_files().filter(f => {
     belongs(f.path, folder) && !f.conflict()
   })
-  stage(files, !is_index() && files.any(f => f.pending()))
+  stage(files, !is_index() && files.any(f => f.pending()), bulk=true)
 }
 
 ///|
 /// 筛选只改变浏览范围，提交始终取完整索引。按路径计算差集，避免统计折叠状态。
 fn filtered_out() -> Map[String, Bool] {
   let hidden : Map[String, Bool] = Map([])
-  if !browsing_new() && app.search == "" && app.filter == "all" {
+  if !browsing_artifacts() && app.search == "" && app.filter == "all" {
     return hidden
   }
   for f in staged_files() {
@@ -105,7 +108,7 @@ fn range_hint() -> String {
   if count == 0 {
     return ""
   }
-  "<button class='v5-warning' data-action='all-staged'>\{icon("alert")}\{if browsing_new() {"改动区已有"} else {"筛选外还有"}} \{count} 个文件将提交　查看全部</button>"
+  "<button class='v5-warning' data-action='all-staged'>\{icon("alert")}\{if browsing_artifacts() {"改动区已有"} else {"筛选外还有"}} \{count} 个文件将提交　查看全部</button>"
 }
 
 ///|
@@ -153,6 +156,17 @@ fn submit(push~ : Bool = false) -> Unit {
   out.write_string(
     "<p>将全部暂存内容提交到本地分支 <b>\{h(app.repo.branch)}</b>。\{if push {"提交成功后预览推送，确认后才会发送到远端。"} else {"不会自动推送。"}}</p><pre class='target'>\{h(message)}</pre>",
   )
+  // 提交只取索引。即使切换到提交预览或筛选了路径，也提醒尚未加入的普通新文件。
+  let fresh = work.groups.candidates
+  if !fresh.is_empty() {
+    let names = fresh[:fresh.length().min(3)]
+      .map(f => filename(f.path))
+      .join("、")
+    let suffix = if fresh.length() > 3 { " 等" } else { "" }
+    out.write_string(
+      "<p class='v5-warning'>还有 \{fresh.length()} 个未跟踪文件不会提交（\{h(names)}\{suffix}）。如需提交，请返回工作区添加到 Git。</p>",
+    )
+  }
   if !hidden.is_empty() {
     out.write_string(
       "<p class='v5-warning'>含筛选范围外的 \{hidden.length()} 个文件，请核对下方标记。</p>",
