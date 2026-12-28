@@ -131,7 +131,7 @@ pub fn layout() -> String {
   "<i></i><div class=\"mc-file\">" +
   icon("file") +
   "<strong class=\"truncate\" id=\"mc-filename\"></strong><small class=\"truncate\" id=\"mc-path\"></small></div>" +
-  "<span id=\"mc-count\" role=\"status\"></span><i></i>" +
+  "<div class=\"mc-progress\"><span id=\"mc-ring\" role=\"progressbar\" aria-label=\"当前文件合并进度\" aria-valuemin=\"0\" aria-valuemax=\"100\"></span><span id=\"mc-count\" role=\"status\"></span></div><i></i>" +
   button("undo", "undo", "", "撤销 · Ctrl+Z") +
   button("redo", "redo", "", "重做 · Ctrl+Y") +
   button("search", "search", "", "查找与替换 · Ctrl+F") +
@@ -198,7 +198,7 @@ pub fn layout() -> String {
   ) +
   button("reset", "undo", "", "重置本块") +
   "<span class=\"mc-fill\"></span><small id=\"mc-cursor\"></small></div>" +
-  "<div class=\"mc-bottom\"><span id=\"mc-message\" class=\"truncate\" role=\"status\"></span><span class=\"mc-fill\"></span>" +
+  "<div class=\"mc-bottom\"><svg class=\"coast\" aria-hidden=\"true\"><use href=\"#i-coast\"/></svg><span id=\"mc-message\" class=\"truncate\" role=\"status\"></span><span class=\"mc-fill\"></span>" +
   button(
     "save",
     "",
@@ -224,5 +224,5 @@ pub fn layout() -> String {
   search_slot("b", "查找右侧") +
   "<div class=\"mc-comparison\"></div></div>" +
   "<div class=\"mc-scrim\" hidden><div class=\"mc-alert\" role=\"alertdialog\" aria-modal=\"true\" aria-labelledby=\"mc-question\" aria-describedby=\"mc-description\">" +
-  "<h3 id=\"mc-question\"></h3><p id=\"mc-description\"></p><div id=\"mc-options\"></div></div></div>"
+  "<div class=\"mc-alert-head\"><svg class=\"coast\" aria-hidden=\"true\"><use href=\"#i-coast\"/></svg><h3 id=\"mc-question\"></h3></div><p id=\"mc-description\"></p><div id=\"mc-options\"></div></div></div>"
 }

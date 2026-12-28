@@ -72,6 +72,8 @@ module.exports = async function mergeFlow(h) {
   check(draft().ranges.length===5 && status().includes('3 处') && result().includes('toFixed(3)') &&
     result().includes('console.info') && !result().includes('<<<<<<<'),'三处冲突，两个单侧改动自动合入');
   check(cmd('apply').disabled,'冲突未确认时无法应用');
+  const progress = () => get('#mc-ring').getAttribute('aria-valuenow');
+  check(progress()==='40','两个自动合入区块计入五块的进度');
   run('search');
   check(!!get('#mc-find-result [name="search"]') && !get('.mc-split .cm-panel'),'搜索显示在三栏上方，代码仍共用起点');
   get('#mc-find-result button[name="close"]').click();
@@ -81,6 +83,7 @@ module.exports = async function mergeFlow(h) {
   get('#mc-a').dispatchEvent(new w.Event('change',{bubbles:true}));
   run('back');
   run('smart');
+  check(progress()==='60','简单合并后进度和待办同步更新');
   check(result().includes('export const maxRows = 50') && status().includes('2 处'),'同一行不同位置的改动可简单合并');
   w.document.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'F7',bubbles:true,cancelable:true}));
   check(draft().active===3,'动态箭头移除后 F7 仍会定位到下一处冲突');
@@ -90,7 +93,10 @@ module.exports = async function mergeFlow(h) {
   check(result().includes('销售单') && result().includes('出库单'),'当前块先本地再传入');
   run('undo');
   check(!result().includes('出库单') && status().includes('2 处'),'撤销同步还原代码与区块状态');
-  run('redo'); run('undo');
+  check(progress()==='60','撤销选择时进度回到三块');
+  run('redo');
+  check(progress()==='80','重做选择时进度同步恢复');
+  run('undo');
   run('left');
   check(result().includes('销售单') && !result().includes('出库单'),'采用本地并定位到最后一个未决块');
   check(w.editorState==='dirty','已通知 Windows 窗口当前有未保存的合并修改');
@@ -115,7 +121,9 @@ module.exports = async function mergeFlow(h) {
   line.textContent='  const caption = "复核后发货"';
   await waitFor(()=>result().includes('复核后发货'));
   check(cmd('apply').disabled && draft().ranges.some(row=>row[2]==='edited'),'真实编辑事件将当前块重新标为待确认');
+  check(progress()==='80','未确认的手改不计入进度');
   run('manual');
+  check(progress()==='100' && get('#mc-ring.ok'),'所有区块确认后进度完成');
   check(!cmd('apply').disabled && status().includes('全部已处理'),'手改确认后可以应用');
   run('apply');
   check(text('#mc-description').includes('只暂存') && source()===disk,'确认窗口中没有提前写盘');

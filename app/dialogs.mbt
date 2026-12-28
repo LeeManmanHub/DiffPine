@@ -13,11 +13,40 @@ fn close_dialog() -> Unit {
 }
 
 ///|
+/// 共享窗口图标，确认窗口按实际操作区分普通提交和危险操作。
+fn modal_glyph(name : String, danger : Bool) -> String {
+  match name {
+    "open" => "folder-open"
+    "clone" | "sync" | "remotes" | "remote-form" => "cloud"
+    "branches" | "branch-form" | "plan" => "branch"
+    "settings" | "file-rules" => "settings"
+    "shortcuts" | "shortcut-capture" => "panel"
+    "records" => "recover"
+    "shelves" | "shelf-detail" => "archive"
+    "points" | "point-other" | "point-same" => "history"
+    "plan-review" | "point-files" | "choose-side" => "split"
+    "modules" => "tree"
+    "review-hub" | "audit" => "check-circle"
+    "conflicts"
+    | "binary-conflict"
+    | "merge-final"
+    | "merge-editor"
+    | "prepare-info"
+    | "prepare-queue" => "merge"
+    "progress" => "refresh"
+    "confirm" => if danger { "alert" } else { "check" }
+    "problem" => "alert"
+    _ => "doc"
+  }
+}
+
+///|
 fn modal(
   name : String,
   title : String,
   content : String,
   footer~ : String = "",
+  danger~ : Bool = false,
 ) -> Unit {
   if app.dialog == "merge-editor" {
     destroy_merge_editor()
@@ -28,9 +57,15 @@ fn modal(
   } else {
     "<div class='modal-foot'>\{footer}</div>"
   }
+  let glyph = modal_glyph(name, danger)
+  let keep = if name == "settings" {
+    "id='settings-body' data-keep"
+  } else {
+    ""
+  }
   put(
     "dialog",
-    "<div class='modal-head'><h2>\{h(title)}</h2>\{button("dismiss","close","","关闭  Esc")}</div><div class='modal-body scroll'>\{content}</div>\{tail}",
+    "<div class='modal-head'><svg class='coast' aria-hidden='true'><use href='#i-coast'/></svg><span class='modal-symbol \{glyph}'>\{icon(glyph)}</span><h2 id='modal-title'>\{h(title)}</h2>\{button("dismiss","close","","关闭  Esc")}</div><div class='modal-body scroll' \{keep}>\{content}</div>\{tail}",
   )
   effect("dialog", name)
 }
@@ -47,7 +82,7 @@ fn confirm(
   let style = if danger { "danger" } else { "primary" }
   let footer = button("dismiss", "", "取消", "", cls="outlined") +
     button("confirm", "", label, "", cls=style)
-  modal("confirm", title, detail, footer~)
+  modal("confirm", title, detail, footer~, danger~)
 }
 
 ///|
@@ -68,17 +103,21 @@ fn flag(
   description : String,
   on : Bool,
 ) -> String {
-  "<button class='preference' \{action(name,"")}><span><b>\{label}</b><small>\{description}</small></span><span class='switch\{active(on)}'></span></button>"
+  "<button class='preference' role='switch' aria-checked='\{on}' id='pref-\{name}' \{action(name,"")}><span><b>\{label}</b><small>\{description}</small></span><span class='switch\{active(on)}'></span></button>"
 }
 
 ///|
+/// 目录和代码偏好并排展示，快捷键保留在同一窗口。
 fn settings() -> Unit {
   let out = StringBuilder()
+  out.write_string(
+    "<div class='pref-grid'><section><h3>\{icon("tree")}外观与目录</h3>",
+  )
   out.write_string(
     flag(
       "theme",
       "深色外观",
-      "调整窗口、文件树和代码对比的颜色",
+      "同时调整窗口和代码对比的颜色",
       app.dark,
     ),
   )
@@ -117,10 +156,11 @@ fn settings() -> Unit {
     flag(
       "compact",
       "压缩单子目录",
-      "只有一个子文件夹时合并显示，如 web/src/views",
+      "合并显示单一路径，如 web/src/views",
       app.compact,
     ),
   )
+  out.write_string("</section><section><h3>\{icon("code")}代码对比</h3>")
   out.write_string(
     flag(
       "wrap",
@@ -161,7 +201,7 @@ fn settings() -> Unit {
     )
   }
   out.write_string(
-    "</div></div><div class='v5-row'><b>工作区快捷键</b>\{button("shortcuts","","自定义快捷键","",cls="outlined")}</div><h3>合并编辑器</h3><div class='shortcuts'>",
+    "</div></div><div class='preference'><b>工作区快捷键</b>\{button("shortcuts","","自定义快捷键","",cls="outlined")}</div></section></div><section class='pref-keys'><h3>\{icon("merge")}合并编辑器快捷键</h3><div class='shortcuts'>",
   )
   for
     pair in [
@@ -173,9 +213,14 @@ fn settings() -> Unit {
     out.write_string("<span>\{pair.0}<kbd>\{pair.1}</kbd></span>")
   }
   out.write_string(
-    "</div><p class='subtle'>DiffPine 0.7.0　·　MoonBit / Windows x64<br>普通提交只写入本地。克隆、获取、拉取和推送由你主动发起。</p>",
+    "</div></section><p class='subtle'>普通提交只写入本地。克隆、获取、拉取和推送由你主动发起。</p>",
   )
-  modal("settings", "显示与快捷键", out.to_string())
+  modal(
+    "settings",
+    "显示与快捷键",
+    out.to_string(),
+    footer="<small>DiffPine 0.7.1　·　MoonBit / Windows x64</small>\{button("dismiss","","完成","",cls="primary")}",
+  )
 }
 
 ///|

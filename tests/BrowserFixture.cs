@@ -89,6 +89,15 @@ namespace DiffPine
                 replies["pointDiff|||"] = Record("diff", order, "work");
             }
             else { Record("pointList"); }
+            // 仅回放示例路径，不访问用户的恢复目录，也不提供恢复写入操作。
+            replies["records|||"] = new {
+                folder = @"C:\Examples\恢复示例",
+                items = new[] { new {
+                    ticket = "fixture", label = "文件还原", path = "docs/使用说明.md",
+                    date = DateTimeOffset.Now.ToUnixTimeMilliseconds().ToString(),
+                    before = "sample-before", after = "sample-after", restored = false, index = false
+                } }
+            };
             Record("shelves");
             var list = (BranchList)Record("branches");
             if (!merging)

@@ -2,6 +2,7 @@
 /// 可编辑区、工具栏、上下文菜单和缩略导航共用相同状态。@author liy
 pub(all) struct Toolbar {
   ready : Bool
+  percent : Int32
   count : String
   index : String
   status : String
@@ -18,6 +19,15 @@ pub fn toolbar(screen : Screen) -> Toolbar {
   let v = screen.value
   let todo = v.groups.iter().filter(pending).count()
   let ready = v.ready()
+  // 整份手改只在确认后完成。区块模式按实际决策计数，包含自动合入。
+  let total = v.groups.length()
+  let percent = if ready {
+    100
+  } else if v.full || total == 0 {
+    0
+  } else {
+    (total - todo) * 100 / total
+  }
   let count = if ready {
     "全部已处理"
   } else if v.full {
@@ -82,6 +92,7 @@ pub fn toolbar(screen : Screen) -> Toolbar {
   }
   {
     ready,
+    percent,
     count,
     index,
     status,

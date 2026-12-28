@@ -62,6 +62,12 @@ module.exports = async function daily({w,get,git,repo,text,mode,check,click,fill
   await step('refresh');
   check(text('.reviewed-file').trim() === '已审阅','工作区修改保留提交预览的已阅标记');
   click('settings');
+  check(text('#modal-title')==='显示与快捷键' && get('#dialog').getAttribute('aria-labelledby')==='modal-title', '弹窗标题与可访问名称一致');
+  const dark = () => get('#pref-theme').getAttribute('aria-checked');
+  const previousTheme = dark();
+  click('theme');
+  check(dark()!==previousTheme && mode('settings'), '切换深色外观后保留设置窗口和开关状态');
+  click('theme');
   click('shortcuts');
   click('shortcut-set','seen');
   w.document.body.dispatchEvent(new w.KeyboardEvent('keydown',{key:'m',bubbles:true,cancelable:true}));

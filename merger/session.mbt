@@ -125,6 +125,11 @@ fn Session::refresh(self : Session) -> Unit {
   self.needs_paint = false
   let screen = self.screen()
   let bar = toolbar(screen)
+  // 复用工具栏的同一次计算，避免撤销、重做或整份编辑后进度与待办不一致。
+  let ring = by_id("mc-ring")
+  ring.attr("aria-valuenow", bar.percent.to_string())
+  ring.style("--resolved", "\{bar.percent}%")
+  ring.toggle("ok", bar.ready)
   text("count", bar.count)
   text("index", bar.index)
   text("status", bar.status)
