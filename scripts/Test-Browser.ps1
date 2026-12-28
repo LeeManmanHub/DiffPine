@@ -16,13 +16,14 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $fixture = Join-Path $case 'fixture.exe'
 & $csc /nologo /utf8output /codepage:65001 /platform:x64 /target:exe /r:System.Web.Extensions.dll "/out:$fixture" @native (Join-Path $root 'tests/BrowserFixture.cs')
 if ($LASTEXITCODE) { throw '测试宿主编译失败。' }
-Expand-Archive -LiteralPath "$root/release/ZhiLanGit-0.3.0-win-x64.zip" -DestinationPath $case
+Expand-Archive -LiteralPath "$root/release/ZhiLanGit-0.4.0-win-x64.zip" -DestinationPath $case
 $folder = Join-Path $case 'ZhiLanGit/ui'
 foreach ($file in (Get-ChildItem -LiteralPath "$case/ZhiLanGit" -File -Recurse)) {
     $relative = [IO.Path]::GetRelativePath($case,$file.FullName)
     $expected = (Get-FileHash -LiteralPath (Join-Path "$root/release" $relative) -Algorithm SHA256).Hash
     if ((Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne $expected) { throw "压缩包校验失败 $relative" }
 }
+Copy-Item -LiteralPath "$case/ZhiLanGit/ZhiLanCore.dll" -Destination $case
 & $fixture $sample (Join-Path $folder 'fixture.js')
 if ($LASTEXITCODE) { throw '录制只读样例失败。' }
 Copy-Item -LiteralPath "$root/tests/browser-host.js" -Destination $folder

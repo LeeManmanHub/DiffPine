@@ -8,28 +8,50 @@
 
 0.3.0 增加三栏合并。左侧本地、右侧传入，中间可以编辑完整代码。支持逐块选择、按顺序保留双方、简单冲突建议、撤销重做、离线草稿、双栏对比、逐文件暂存和最终确认。可调整强调色、目录密度、字号、换行、列宽和自动合入行为。
 
-## 实现
+## 0.4.0 的实现
 
-- `app/` 是 MoonBit 主程序，负责 Git 状态与历史解析、目录聚合、筛选、差异行配对、行内高亮、视图、审阅状态、分支筛选、同步目标选择和确认流程。编译为 JS 目标。
-- `native/` 是 .NET Framework 窗口与本机 Git 适配层，使用 WinForms、WebView2、Windows 文件夹选择器及标准 Git 命令。按路径限制操作、校验预览和创建本地恢复记录。
-- `ui/` 提供 DOM 与 WebView2 消息适配、图标和样式，无需本地 HTTP 服务，勾选状态直接反映 Git 索引。
-- `app/merge_blocks.mbt` 根据共同祖先和 Git 变更范围划分区块并生成简单冲突建议。`merge_ui.mbt`、`merge_queue.mbt` 和 `merge_editor.mbt` 负责冲突列表、批量草稿和提交确认。
-- `editor/` 提供 CodeMirror 6 三栏编辑、合入操作与两两对比。`model.js` 使用文本锚点和编辑器的同一份撤销历史，`workspace.js` 负责联动、分隔线和操作带，`view.js` 负责语法、实际折行高度与占位行。运行时完全离线，依赖许可证随包附在 `Editor-LICENSES.txt`。
-- `native/ConflictFile.cs` 读取未合并索引的多个版本，`Resolve.cs` 校验快照并备份、应用单个文件，`MergeOperation.cs` 负责继续或中止已进行的 Git 操作。
-- `tests/` 通过新建的临时仓库做真实 Git 集成测试。桌面测试专用代码只在单独的测试构建中启用。
+界面与本地引擎都是 MoonBit 程序。便携包无需 Node、MoonBit SDK 或本地 HTTP 服务。升级请完整解压，保留同目录的 `ZhiLanCore.dll`、WebView2 文件和 `ui` 目录。
+
+| 目录 | 职责 |
+| --- | --- |
+| `gitcore/` | 不依赖窗口和进程的 MoonBit 库。解析工作区、提交记录、重命名、未合并索引和差异块，计算三方合并区间与可自动合并的修改。 |
+| `engine/` | 编译为 Windows x64 原生代码。决定分支切换、拉取推送、合并、暂存、提交、撤销、反向提交与历史检索的命令和顺序。校验目标引用、索引列表和提交范围。 |
+| `app/` | MoonBit 主窗口。组织目录树、差异审阅、历史分页、冲突队列和同步确认。 |
+| `webview/`、`dom/` | MoonBit 的消息回调、输入法、快捷键、焦点与滚动处理和浏览器接口绑定。 |
+| `merger/` | MoonBit 三栏编辑会话。计算选边、忽略、手改、草稿、撤销后的定位、联动滚动、菜单与版本对比。保留 0.3.0 草稿格式。 |
+| `editor/` | JavaScript 对接 CodeMirror 6 的事务历史、语法组件、行高测量和绘制。依赖打包到本地，许可证见 `Editor-LICENSES.txt`。 |
+| `native/` | WinForms、WebView2 和本地 Git 进程。保留路径约束、预览票据、原始字节、指纹和备份。C 接口仅处理字符串长度和回调生命周期。 |
+| `ui/` | 静态 HTML、图标和样式。 |
+| `tests/` | 在临时仓库执行真实 Git 操作，验证工作区、分支和本机远端。 |
+
+### 两个运行环境
+
+浏览器只发送已有的操作请求。本机宿主持有预览的完整计划和单次票据，确认时由原生 MoonBit 引擎复核。只有随程序编译的动态库能回调宿主的 Git 进程接口。仓库路径与参数均按字面值传入。应用单个冲突结果会备份并暂存当前文件，合并提交和推送仍分别确认。
+
+`moon build --target js --release` 生成主界面、WebView 桥和合并模块。合并模块以 ESM 格式与 CodeMirror 一起打包。`scripts/Build-Engine.ps1` 编译 `engine` 和 `gitcore` 的原生目标，使用 `moonc link-core` 与 Zig 的 C 编译器生成 DLL。SDK 目录必须包含编译器、头文件、核心库和运行时源码。
+
+### 源码比例复核
+
+`./scripts/Measure-Languages.ps1 -Minimum 80` 在仓库根目录即可运行。沿用 0.3.0 的自有运行时代码行数口径，包含 MoonBit、C#、C 和 JavaScript。排除测试、构建脚本、HTML/CSS、依赖、生成文件、样例和发行物。脚本同时给出更严格的统计，去掉空行和整行注释，将 MoonBit 文件内的嵌入式 JavaScript 行归入 JavaScript。文件字节数单列，不能把行数占比当成 GitHub 的语言统计或比赛评分。
 
 ## 构建与检查
 
-开发环境为 Windows x64、PowerShell 7、Git for Windows、MoonBit CLI 和 Node.js、.NET Framework 4.8 以及 WebView2 运行时。开发时使用 MoonBit CLI 0.1.20261218、moonc 1.0.0-rc3、Git 2.52.0.windows.1。首次构建会从 NuGet 下载并校验指定版本的 WebView2 SDK。
+开发环境为 Windows x64、PowerShell 7、Git for Windows、MoonBit CLI 和 Node.js、.NET Framework 4.8 以及 WebView2 运行时。开发时使用 MoonBit CLI 0.1.20261218、moonc 1.0.0-rc3、Git 2.52.0.windows.1。首次构建会校验并缓存 WebView2 SDK 和 Zig 0.14.1，工具均放在构建缓存目录。Windows 需要可用的 `tar.exe`。
 
 ```powershell
+moon check engine --target native
 moon check --target js
 moon test --target js
 npm ci --prefix ./editor --ignore-scripts --no-fund --no-audit
 ./build.ps1 -Check -Zip
+./scripts/Measure-Languages.ps1 -Minimum 80
 ```
 
 正式版输出到 `release/ZhiLanGit/`。通过 `-CacheDir` 可使用独立工具缓存。若缓存中有 `moon/bin/moon.exe`，脚本会优先使用它。
+
+仅在后台验证时，`./build.ps1 -Preview -Check` 会把独立构建写到 `.qa/preview`，可配合 `./scripts/Test-Flow.ps1 -Preview` 和 `./scripts/Test-Flow.ps1 -Preview -Merge` 运行。正式包与用户打开的工作区均不受影响。
+
+如需额外测试原生窗口，可单独执行以下命令。
 
 ```powershell
 ./build.ps1 -GuiTest

@@ -1,0 +1,4 @@
+// 可复用 Git 数据结构和算法，无平台依赖。@author liy
+import {
+  "moonbitlang/core/string",
+}

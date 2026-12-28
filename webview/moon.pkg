@@ -1,0 +1,12 @@
+import {
+  "liy/zhilan/dom",
+  "moonbitlang/core/string",
+}
+
+pkgtype(kind: "executable")
+
+options(
+  link: { "js": { "format": "iife" } },
+)
+
+supported_targets = "-all+js"

@@ -4,7 +4,6 @@ using System.Collections.Generic;
 using System.IO;
 using System.Linq;
 using System.Text;
-using System.Text.RegularExpressions;
 
 namespace ZhiLan
 {
@@ -100,11 +99,8 @@ namespace ZhiLan
             Preview preview = CheckedPreview(req);
             if (!preview.canHunk || (discard && req.kind != "work"))
             { throw new InvalidOperationException("仅支持普通 UTF-8 文本修改的区块操作。"); }
-            var starts = Regex.Matches(preview.text, @"(?m)^@@ -");
-            if (req.hunk < 0 || req.hunk >= starts.Count) { throw new InvalidOperationException("差异块已变化。"); }
-            int left = starts[req.hunk].Index;
-            int right = req.hunk + 1 == starts.Count ? preview.text.Length : starts[req.hunk + 1].Index;
-            byte[] bytes = Git.Strict.GetBytes(preview.text.Substring(0, starts[0].Index) + preview.text.Substring(left, right - left));
+            string patch = Engine.Run(new { parser = "hunk", text = preview.text, index = req.hunk });
+            byte[] bytes = Git.Strict.GetBytes(patch);
             var args = new List<string> { "apply", "--whitespace=nowarn" };
             if (!discard) { args.Add("--cached"); }
             if (discard || req.kind == "index") { args.Add("--reverse"); }

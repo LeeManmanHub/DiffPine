@@ -1,6 +1,6 @@
 # 在虚拟 DOM 和真实本地 Git 之间走完整的分支与同步流程，不启动任何桌面窗口。@author liy
 [CmdletBinding()]
-param([switch]$Merge, [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'ZhiLanGit-build'))
+param([switch]$Merge, [switch]$Preview, [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'ZhiLanGit-build'))
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $module = Join-Path ([IO.Path]::GetFullPath($CacheDir)) 'tests-js/node_modules/jsdom'
@@ -20,5 +20,7 @@ $native = (Get-ChildItem -LiteralPath "$root/native" -Filter '*.cs' | Where-Obje
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 & $csc /nologo /utf8output /codepage:65001 /platform:x64 /define:TEST /target:exe /r:System.Web.Extensions.dll "/out:$work/flow.exe" @native (Join-Path $root 'tests/FlowHost.cs')
 if ($LASTEXITCODE) { throw '同步流程测试编译失败。' }
-& node "$root/tests/flow.cjs" $module $work "$root/release/ZhiLanGit/ui" $mode
+$app = if ($Preview) { "$root/.qa/preview/ZhiLanGit" } else { "$root/release/ZhiLanGit" }
+Copy-Item -LiteralPath "$app/ZhiLanCore.dll" -Destination $work
+& node "$root/tests/flow.cjs" $module $work "$app/ui" $mode
 if ($LASTEXITCODE) { throw "流程测试失败，样例保留在 $work" }

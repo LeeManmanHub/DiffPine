@@ -252,11 +252,3 @@ export function position(pane,i,prefs) {
   const part=Array.isArray(block.type) ? block.type.find(b=>row.lines?b.type===BlockType.Text:b.widget?.empty) : null;
   return (part||block).top+pane.view.documentPadding.top;
 }
-
-/** 在任意栏点击一块即可定位；空行冲突由两侧操作带上的按钮定位。 */
-export function locate(groups,name,pos) {
-  return groups.findIndex(g=>{
-    const [a,b]=bounds(g,name);
-    return a<=pos && (pos<b || a===b && pos===a);
-  });
-}

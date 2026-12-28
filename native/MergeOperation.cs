@@ -10,8 +10,6 @@ namespace ZhiLan
     {
         private SyncPlan startedMerge;
 
-        private void RememberMergeSource(SyncPlan plan) { startedMerge = plan; }
-
         private string OperationValue(string name)
         {
             string path = Path.Combine(gitDir, name);
@@ -76,48 +74,9 @@ namespace ZhiLan
 
         private string FinishMerge(Request req)
         {
-            if (current.Files.Values.Any(f => f.Conflict) || git.Read("ls-files", "-u", "-z") != "")
-            { throw new InvalidOperationException("仍有未解决的文件，请逐个处理并应用结果。"); }
-            var names = new HashSet<string>(req.paths ?? new string[0], StringComparer.Ordinal);
-            if (!names.SetEquals(current.Files.Values.Where(f => f.Staged).Select(f => f.Path)))
-            { throw new InvalidOperationException("本次提交的暂存清单已变化，请重新确认。"); }
-            string kind = current.operation;
-            if (kind == "merge")
-            {
-                if (String.IsNullOrWhiteSpace(req.message) || req.message.Contains("\0"))
-                { throw new InvalidOperationException("请填写合并提交说明。"); }
-                var head = current.head;
-                var remote = current.mergeHead;
-                var tree = git.Exec(new[] { "write-tree" }, write: true).Require().Text.Trim();
-                VerifyMerge(req);
-                git.Write(new[] { "commit", "--file=-", "--cleanup=whitespace" }, Git.Utf8.GetBytes(req.message.Trim() + "\n"));
-                string id = Head();
-                string result = "已创建合并提交 " + id.Substring(0, 8) + "，尚未推送";
-                if (git.Read("rev-parse", "HEAD^{tree}").Trim() != tree) { result += "。Git 钩子修改了内容，请检查历史"; }
-                var plan = startedMerge;
-                startedMerge = null;
-                if (plan != null && plan.original == head && plan.tip == remote && plan.track)
-                {
-                    try
-                    {
-                        RequireRemote(plan.remote, plan.version);
-                        return SetTracking(plan, result);
-                    }
-                    catch (Exception) { return result + "。上游配置发生变化，未重新关联。"; }
-                }
-                return result;
-            }
-            if (kind != "cherry-pick" && kind != "revert" && kind != "rebase" && kind != "am")
-            { throw new InvalidOperationException("当前没有可以继续的合并操作。"); }
-            // 继续使用 Git 准备的说明，避免 GUI 进程等待外部编辑器。新冲突保留给下一轮。
-            VerifyMerge(req);
-            var run = git.Exec(new[] { "-c", "core.editor=true", kind, "--continue" }, write: true);
-            if (run.Code != 0)
-            {
-                if (git.Read("ls-files", "-u", "-z") != "") { return "后续提交仍有冲突，请继续处理"; }
-                run.Require();
-            }
-            return "已继续执行 Git 操作，请检查工作区和提交历史";
+            var notice = Execute(req, startedMerge);
+            startedMerge = null;
+            return notice;
         }
 
         private string AbortMerge(Request req)

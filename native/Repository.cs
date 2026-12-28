@@ -9,16 +9,20 @@ namespace ZhiLan
 {
     internal sealed class Entry
     {
-        internal string Path, Old, X, Y;
-        internal bool Conflict { get { return (X + Y).Contains("U") || X + Y == "AA" || X + Y == "DD"; } }
-        internal bool Staged { get { return !Conflict && X != " " && X != "?"; } }
-        internal bool Pending { get { return !Conflict && Y != " "; } }
+        public string Path { get; set; }
+        public string Old { get; set; }
+        public string X { get; set; }
+        public string Y { get; set; }
+        public bool Conflict { get; set; }
+        public bool Staged { get; set; }
+        public bool Pending { get; set; }
+    }
 
-        internal IEnumerable<string> Pair()
-        {
-            yield return Path;
-            if (!String.IsNullOrEmpty(Old) && (X == "R" || Y == "R")) { yield return Old; }
-        }
+    internal sealed class ParsedStatus
+    {
+        public string branch { get; set; }
+        public string tracking { get; set; }
+        public Entry[] files { get; set; }
     }
 
     internal sealed class Snapshot
@@ -119,27 +123,11 @@ namespace ZhiLan
         {
             var snap = new Snapshot { root = Root, name = new DirectoryInfo(Root).Name, head = Head(), state = Operation() };
             string status = git.Read("status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all", "--renames", "--ignore-submodules=none");
-            int end = status.IndexOf('\0');
-            if (end < 3) { throw new InvalidOperationException("无法解析 Git 工作区状态。"); }
-            string first = status.Substring(3, end - 3).Replace("No commits yet on ", "").Replace("Initial commit on ", "");
-            int divider = first.IndexOf("...", StringComparison.Ordinal);
-            snap.branch = divider >= 0 ? first.Substring(0, divider) : first;
-            if (first.StartsWith("HEAD (", StringComparison.Ordinal)) { snap.branch = "分离 HEAD"; }
-            snap.tracking = divider >= 0 ? first.Substring(divider + 3) : "";
-            snap.raw = status.Substring(end + 1);
-            var fields = snap.raw.Split(Git.Zero);
-            for (int i = 0; i < fields.Length; i++)
-            {
-                string line = fields[i];
-                if (line.Length < 4) { continue; }
-                var entry = new Entry { X = line.Substring(0, 1), Y = line.Substring(1, 1), Path = line.Substring(3), Old = "" };
-                if ("RC".Contains(entry.X) || "RC".Contains(entry.Y)) { entry.Old = fields[++i]; }
-                // git rm --cached 后，同一路径会同时出现在索引删除和未跟踪列表里。
-                Entry previous;
-                if (entry.X == "?" && snap.Files.TryGetValue(entry.Path, out previous) && previous.X == "D")
-                { previous.Y = "?"; continue; }
-                snap.Files[entry.Path] = entry;
-            }
+            var parsed = Engine.Codec().Deserialize<ParsedStatus>(Engine.Run(new { parser = "status", text = status }));
+            snap.branch = parsed.branch;
+            snap.tracking = parsed.tracking;
+            snap.raw = status.Substring(status.IndexOf('\0') + 1);
+            foreach (var entry in parsed.files) { snap.Files[entry.Path] = entry; }
             string delta = git.Read("diff", "--cached", "--raw", "-z", "--no-abbrev", "--no-renames", "--no-ext-diff", "--no-textconv");
             var indexed = new Dictionary<string, string>();
             string[] raw = delta.Split(Git.Zero);
@@ -178,35 +166,6 @@ namespace ZhiLan
             return git.Read("rev-list", "--parents", "-n", "1", Oid(oid)).Trim().Split(' ').Skip(1).ToArray();
         }
 
-        // 历史分页以请求时的 HEAD 为锚点，避免新提交令相邻页错位。
-        private object Log(Request req)
-        {
-            if (current.head == "") { return new { raw = "" }; }
-            var args = new List<string> { "log", "-z", "--max-count=80", "--skip=" + Math.Max(0, req.skip),
-                "--format=%H%x00%P%x00%an%x00%at000%x00%s", "--no-show-signature", "--no-notes" };
-            var query = (req.query ?? "").Trim();
-            string at = current.head;
-            if (Regex.IsMatch(query, @"\A[0-9a-fA-F]{7,64}\z"))
-            {
-                var rev = git.Exec(new[] { "rev-parse", "--verify", "--quiet", query + "^{commit}" });
-                if (rev.Code == 0 && git.Exec(new[] { "merge-base", "--is-ancestor", rev.Text.Trim(), at }).Code == 0)
-                { at = rev.Text.Trim(); }
-                else { return new { raw = "" }; }
-            }
-            else if (query.Length > 0)
-            {
-                args.Add("--fixed-strings");
-                args.Add("--regexp-ignore-case");
-                args.Add(query.StartsWith("@", StringComparison.Ordinal) ? "--author=" + query.Substring(1) : "--grep=" + query);
-            }
-            bool file = !String.IsNullOrEmpty(req.path);
-            if (file) { Local(req.path, false); args.Add("--follow"); }
-            args.Add(at);
-            args.Add("--");
-            if (file) { args.Add(req.path); }
-            return new { raw = git.Read(args.ToArray()) };
-        }
-
         // 合并提交统一比较第一个父版本，根提交与空树比较。
         private List<string> TreeArgs(string oid)
         {
@@ -223,14 +182,8 @@ namespace ZhiLan
             args.InsertRange(1, new[] { "--name-status", "-z" });
             string raw = git.Read(args.ToArray());
             var map = new Dictionary<string, Entry>(StringComparer.Ordinal);
-            var fields = raw.Split(Git.Zero);
-            for (int i = 0; i + 1 < fields.Length; )
-            {
-                string x = fields[i++].Substring(0, 1);
-                string old = x == "R" || x == "C" ? fields[i++] : "";
-                string path = fields[i++];
-                map[path] = new Entry { Path = path, Old = old, X = x, Y = " " };
-            }
+            var entries = Engine.Codec().Deserialize<Entry[]>(Engine.Run(new { parser = "changes", text = raw }));
+            foreach (var entry in entries) { map[entry.Path] = entry; }
             if (history.Count >= 12) { history.Clear(); }
             history[oid] = map;
             return new { raw, body = git.Read("show", "--no-patch", "--no-notes", "--format=%b", oid).Trim() };

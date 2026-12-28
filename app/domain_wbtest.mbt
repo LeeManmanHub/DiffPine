@@ -1,4 +1,7 @@
 ///|
+using @gitcore {nul}
+
+///|
 /// 文件状态、层级、历史与行号的回归样例。@author liy
 test "preserve rename order and names in porcelain" {
   let files = parse_status(

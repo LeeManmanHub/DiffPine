@@ -1,0 +1,70 @@
+// 仅供本机 DLL 回调的 Git 进程与备份适配。WebView 无法提供命令数组。@author liy
+using System;
+using System.Linq;
+
+namespace ZhiLan
+{
+    internal sealed partial class Repository
+    {
+        private sealed class Invocation
+        {
+            public string[] args { get; set; }
+            public string[] paths { get; set; }
+            public string input { get; set; }
+            public bool write { get; set; }
+            public bool network { get; set; }
+        }
+
+        // 将可信快照和用户请求分开取值。内部计划永远不从 Request 还原。
+        private string Execute(Request req, SyncPlan plan = null)
+        {
+            var input = new {
+                req.action, current.head, current.branch, current.raw, current.operation, current.mergeHead,
+                plan = plan == null ? "" : plan.secret, kind = req.kind ?? "", remote = req.remote ?? "",
+                target = req.target ?? "", source = req.source ?? "", oid = req.oid ?? "", version = req.version ?? "",
+                req.track, path = req.path ?? "", paths = req.paths ?? new string[0], message = req.message ?? "",
+                query = req.query ?? "", req.skip
+            };
+            return Engine.Run(input, (name, data) => {
+                switch (name)
+                {
+                    case "read": return git.Read(Engine.Codec().Deserialize<string[]>(data));
+                    case "write":
+                        var write = Engine.Codec().Deserialize<Invocation>(data);
+                        git.Write(write.args, String.IsNullOrEmpty(write.input) ? null : Git.Strict.GetBytes(write.input));
+                        return "";
+                    case "attempt": return Attempt(Engine.Codec().Deserialize<Invocation>(data));
+                    case "index":
+                        var index = Engine.Codec().Deserialize<Invocation>(data);
+                        foreach (string path in index.paths) { Local(path, true); }
+                        ChangeIndex(req, req.paths.Distinct(StringComparer.Ordinal).Select(p => current.Files[p]),
+                            () => git.Write(index.args, Git.Strict.GetBytes(String.Join("\0", index.paths) + "\0")));
+                        return "";
+                    case "digest": return Git.Digest(data);
+                    case "path": Local(data, false); return "";
+                    case "display": return DisplayRemote(data);
+                    case "sanitize": return CleanNetworkMessage(data);
+                    case "verify": Verify(req, true); return "";
+                    case "verifyMerge": VerifyMerge(req); return "";
+                    case "mergeHead": return OperationValue("MERGE_HEAD");
+                    case "remember": startedMerge = plan; return "";
+                    default: throw new InvalidOperationException("本机调用无效。");
+                }
+            });
+        }
+
+        private string Attempt(Invocation call)
+        {
+            var value = git.Exec(call.args, write: call.write);
+            string problem = "";
+            if (value.Code != 0)
+            {
+                try { value.Require(); }
+                catch (InvalidOperationException ex) { problem = call.network ? CleanNetworkMessage(ex.Message) : ex.Message; }
+            }
+            // 网络回显有时使用系统编码。仅解析 Git 的机器可读状态，错误先做地址脱敏。
+            string text = call.network ? Git.Utf8.GetString(value.Bytes) : value.Text;
+            return Engine.Codec().Serialize(new { code = value.Code, text, error = problem });
+        }
+    }
+}

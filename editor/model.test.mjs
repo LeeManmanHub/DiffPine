@@ -150,3 +150,34 @@ test('高亮区分单侧修改、未采用的内容与中间结果',()=>{
   assert.equal(toneFor(m.group(1),'result'),'mc-done');
   assert.equal(changeLabel(m.group(2)),'双方新增');
 });
+
+test('兼容 0.3.0 实际保存的草稿结构与 UTF-16 范围',()=>{
+  const initial=assemble([{kind:'conflict',base:'甲',left:'乙',right:'丙'}],true);
+  const old={schema:1,version:'旧版本',result:'保留🍐',full:false,confirmed:false,ranges:[[0,4,'manual']],active:0};
+  const read=()=>fromDraft({version:old.version,draft:JSON.stringify(old)},initial);
+  const restored=read();
+  assert.equal(restored.result,'保留🍐');
+  assert.equal(restored.value.groups[0].status,'manual');
+  const m=model(restored);
+  assert.deepEqual(JSON.parse(serialize({version:old.version},m.state,0)),old);
+  old.ranges[0][2]='invalid';
+  assert.equal(read(),null);
+  old.ranges[0]=[-1,2,'manual'];
+  assert.equal(read(),null);
+  old.ranges[0]=[0,2,'manual'];
+  old.result='含回车\r\n';
+  assert.equal(read(),null);
+});
+
+test('整份手改后保存旧锚点并恢复，继续输入重新要求确认',()=>{
+  const m=model();
+  m.edit(0,m.text.length,'短');
+  const raw=serialize({version:'v4'},m.state,0);
+  const restored=fromDraft({version:'v4',draft:raw},assemble(sample,true));
+  assert.equal(restored.value.full,true);
+  const next=model(restored);
+  next.update(transaction({...next.value,confirmed:true},[]));
+  next.edit(1,1,'句');
+  assert.equal(next.value.confirmed,false);
+  assert.equal(next.text,'短句');
+});

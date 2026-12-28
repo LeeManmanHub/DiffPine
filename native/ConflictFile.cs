@@ -13,7 +13,7 @@ namespace ZhiLan
         public string path = "", version = "", ancestor = "", left = "", right = "", working = "";
         public string leftName = "", rightName = "", eol = "LF", note = "", draft = "";
         public string leftId = "", rightId = "", baseId = "";
-        public bool leftExists, rightExists, baseExists, text, present, marked, bom, remoteSource;
+        public bool leftExists = false, rightExists = false, baseExists = false, text, present, marked, bom, remoteSource = false;
         public List<int[]> leftEdits = new List<int[]>(), rightEdits = new List<int[]>();
         internal string hash;
         internal string[] modes;
@@ -86,45 +86,35 @@ namespace ZhiLan
         private static int CountLines(string text)
         { return text.Count(c => c == '\n') + (text.Length == 0 || text.EndsWith("\n", StringComparison.Ordinal) ? 0 : 1); }
 
-        // 从其它 Git 客户端开始合并或重开窗口时，只有唯一引用匹配才显示分支名。
-        private string IncomingLabel(string source, out bool remote)
+        private sealed class SideInfo
         {
-            remote = false;
-            if (!Regex.IsMatch(source, @"^(?:[a-f0-9]{40}|[a-f0-9]{64})$")) { return "传入分支"; }
-            var names = Lines(git.Read("for-each-ref", "--points-at=" + Oid(source), "--format=%(refname)",
-                RemotePrefix, LocalPrefix)).Where(s => !s.EndsWith("/HEAD", StringComparison.Ordinal)).ToArray();
-            if (names.Length == 1)
-            {
-                if (names[0].StartsWith(RemotePrefix, StringComparison.Ordinal))
-                { remote = true; return names[0].Substring(RemotePrefix.Length); }
-                if (names[0].StartsWith(LocalPrefix, StringComparison.Ordinal)) { return names[0].Substring(LocalPrefix.Length); }
-            }
-            return "传入分支 · " + source.Substring(0, 8);
+            public ConflictData view { get; set; }
+            public int left { get; set; }
+            public int right { get; set; }
+            public int marker { get; set; }
+            public string[] modes { get; set; }
         }
 
-        // 以共同祖先为坐标系，向 MoonBit 返回零上下文区间，保留空区间对应的插入位置。
+        // 冲突解析最多只读 Git 对象，禁止任何写操作。
+        private string Inspect(object input)
+        {
+            return Engine.Run(input, (op, args) => {
+                if (op != "read") { throw new InvalidOperationException("不支持的读取操作。"); }
+                return git.Read(Engine.Codec().Deserialize<string[]>(args));
+            });
+        }
+
         private List<int[]> EditRanges(string from, string to, string oldText, string text)
         {
             var result = new List<int[]>();
             if (from == to || oldText == text) { return result; }
-            if (from == "" || to == "")
+            if (from != "" && to != "")
             {
-                result.Add(new[] { 0, CountLines(oldText), 0, CountLines(text) });
-                return result;
-            }
-            var args = new[] { "diff", "--text", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames",
-                "--unified=0", "--inter-hunk-context=0", "--ignore-cr-at-eol",
-                "--output-indicator-new=+", "--output-indicator-old=-", "--output-indicator-context= ", Oid(from), Oid(to), "--" };
-            var raw = git.Read(args);
-            foreach (Match match in Regex.Matches(raw, @"(?m)^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@"))
-            {
-                int a = Int32.Parse(match.Groups[1].Value), b = Int32.Parse(match.Groups[3].Value);
-                int n = match.Groups[2].Success ? Int32.Parse(match.Groups[2].Value) : 1;
-                int m = match.Groups[4].Success ? Int32.Parse(match.Groups[4].Value) : 1;
-                result.Add(new[] { n == 0 ? a : a - 1, n, m == 0 ? b : b - 1, m });
+                var raw = Inspect(new { parser = "ranges", before = from, after = to });
+                if (raw == "") { throw new NotSupportedException("改动区块过多，请选择整份文件。"); }
+                result = Engine.Codec().Deserialize<List<int[]>>(raw);
             }
             if (result.Count == 0) { result.Add(new[] { 0, CountLines(oldText), 0, CountLines(text) }); }
-            if (result.Count > 2500) { throw new NotSupportedException("改动区块过多，请选择整份文件。"); }
             return result;
         }
 
@@ -134,62 +124,29 @@ namespace ZhiLan
             var file = Find(req);
             if (!file.Conflict) { throw new InvalidOperationException("该文件没有尚待解决的冲突。"); }
             string full = Local(file.Path, true);
-            var data = new ConflictData { path = file.Path, hash = Fingerprint(full), markerWidth = 7 };
+            string hash = Fingerprint(full);
             string stages;
             if (!current.Stages.TryGetValue(file.Path, out stages)) { throw new InvalidOperationException(Stale); }
             string attrs = git.Read("check-attr", "-z", "working-tree-encoding", "conflict-marker-size", "filter", "diff", "merge", "--", file.Path);
-            data.version = Git.Digest(current.head + "\0" + current.operation + "\0" + current.mergeHead + "\0" + stages + "\0" + data.hash + "\0" + attrs);
+            string version = Git.Digest(current.head + "\0" + current.operation + "\0" + current.mergeHead + "\0" + stages + "\0" + hash + "\0" + attrs);
             // 保存与应用前已重读完整快照、属性、文件哈希。版本完全相同时复用原始对象和分块。
-            if (req.action != "conflict" && lastConflict != null && lastConflict.path == data.path &&
-                lastConflict.version == data.version) { return lastConflict; }
-            var ids = new[] { "", "", "", "" };
-            var modes = new[] { "", "", "", "" };
-            foreach (string value in stages.Split(Git.Zero, StringSplitOptions.RemoveEmptyEntries))
-            {
-                int tab = value.IndexOf('\t');
-                if (tab < 0 || value.Substring(tab + 1) != file.Path) { throw new InvalidOperationException(Stale); }
-                var fields = value.Substring(0, tab).Split(' ');
-                if (fields.Length != 3 || !Regex.IsMatch(fields[2], "^[123]$")) { throw new InvalidOperationException(Stale); }
-                if (fields[0] != "100644" && fields[0] != "100755")
-                { throw new InvalidOperationException("符号链接或子模块冲突需要在 Git 中单独处理。"); }
-                int i = Int32.Parse(fields[2]);
-                ids[i] = Oid(fields[1]);
-                modes[i] = fields[0];
-            }
-            if (stages == "") { throw new InvalidOperationException(Stale); }
-            bool reverse = current.operation == "rebase";
-            data.modes = modes;
-            data.leftStage = reverse ? 3 : 2;
-            data.rightStage = reverse ? 2 : 3;
-            data.baseId = ids[1]; data.leftId = ids[data.leftStage]; data.rightId = ids[data.rightStage];
-            data.leftExists = data.leftId != ""; data.rightExists = data.rightId != ""; data.baseExists = data.baseId != "";
-            data.present = data.hash != "missing";
-            data.leftName = reverse ? "正在重放的本地提交" : current.branch;
-            data.rightName = reverse ? "变基目标" : current.operation == "index" ? "传入修改" :
-                current.operation == "cherry-pick" ? "拣选提交" : current.operation == "revert" ? "反向改动" : "传入分支";
-            if (!reverse && startedMerge != null && startedMerge.tip == current.mergeHead && startedMerge.original == current.head)
-            {
-                data.remoteSource = startedMerge.direction != "local";
-                data.rightName = data.remoteSource ? startedMerge.remote + "/" + startedMerge.target : startedMerge.target;
-            }
-            else if (current.operation == "merge") { data.rightName = IncomingLabel(current.mergeHead, out data.remoteSource); }
-            else if (current.mergeHead.Length >= 8 && !reverse) { data.rightName += " · " + current.mergeHead.Substring(0, 8); }
+            if (req.action != "conflict" && lastConflict != null && lastConflict.path == file.Path &&
+                lastConflict.version == version) { return lastConflict; }
+            var sides = Engine.Codec().Deserialize<SideInfo>(Inspect(new {
+                parser = "conflict", current.head, current.operation, current.mergeHead, current.branch,
+                path = file.Path, attrs, stages, plan = startedMerge == null ? "" : startedMerge.secret
+            }));
+            var data = sides.view;
+            data.version = version;
+            data.hash = hash;
+            data.present = hash != "missing";
+            data.markerWidth = sides.marker;
+            data.leftStage = sides.left;
+            data.rightStage = sides.right;
+            data.modes = sides.modes;
             try
             {
-                var pairs = attrs.Split(Git.Zero);
-                for (int i = 0; i + 2 < pairs.Length; i += 3)
-                {
-                    string name = pairs[i + 1], value = pairs[i + 2];
-                    if (value == "unspecified") { continue; }
-                    int width;
-                    if (name == "conflict-marker-size" && Int32.TryParse(value, out width) && width > 0 && width < 10000)
-                    { data.markerWidth = width; }
-                    if ((name == "working-tree-encoding" || name == "filter") && value != "unset" ||
-                        (name == "merge" || name == "diff") && (value == "unset" || value == "binary"))
-                    { throw new NotSupportedException("文件设有编码过滤器或二进制属性，只能选择整份版本。"); }
-                }
-                if (data.leftExists && data.rightExists && modes[2] != modes[3])
-                { throw new NotSupportedException("两侧文件模式不同，请选择要保留的完整版本。"); }
+                if (data.note != "") { throw new NotSupportedException(data.note); }
                 if (data.present && new FileInfo(full).Length > MaxMergeBytes)
                 { throw new NotSupportedException("工作区文件超过 2 MB，只能选择整份版本。"); }
                 var flags = new bool[3];

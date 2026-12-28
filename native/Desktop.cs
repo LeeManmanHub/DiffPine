@@ -73,6 +73,8 @@ namespace ZhiLan
         {
             try
             {
+                if (!File.Exists(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "ZhiLanCore.dll")))
+                { throw new FileNotFoundException("缺少 ZhiLanCore.dll，请完整解压便携包后再启动枝览。"); }
                 var env = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Git.Data, "WebView2"));
                 await browser.EnsureCoreWebView2Async(env);
                 var web = browser.CoreWebView2;

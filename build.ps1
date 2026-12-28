@@ -3,6 +3,7 @@
 param(
     [string]$CacheDir = (Join-Path $env:LOCALAPPDATA "ZhiLanGit-build"),
     [switch]$Check,
+    [switch]$Preview,
     [switch]$GuiTest,
     [switch]$Zip
 )
@@ -18,6 +19,10 @@ $view = Join-Path $CacheDir 'wv'
 $version = '1.0.3537.50'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $target = Join-Path $root 'release/ZhiLanGit'
+if ($Preview) {
+    if ($GuiTest -or $Zip) { throw '独立验证构建不用于桌面测试或正式发布。' }
+    $target = Join-Path $root '.qa/preview/ZhiLanGit'
+}
 if ($GuiTest) {
     if ($Zip) { throw '测试版不能打包为发布产物。' }
     $target = Join-Path $root '.qa/app'
@@ -43,11 +48,14 @@ if (-not (Test-Path -LiteralPath "$view/lib/net462/Microsoft.Web.WebView2.WinFor
 Push-Location -LiteralPath $root
 try {
     $null = [IO.Directory]::CreateDirectory("$target/ui")
+    & "$root/scripts/Build-Engine.ps1" -CacheDir $CacheDir
     # 编辑器与语法支持全部打包到本地，安装包运行时无需 Node 或网络。@author liy
     if (-not (Test-Path -LiteralPath "$root/editor/node_modules/esbuild/package.json")) {
         & npm.cmd ci --prefix "$root/editor" --ignore-scripts --no-audit --no-fund
         if ($LASTEXITCODE) { throw '合并编辑器依赖安装失败。' }
     }
+    & moon build --target js --release
+    if ($LASTEXITCODE) { throw 'MoonBit 界面和合并引擎编译失败。' }
     & node "$root/editor/build.mjs"
     if ($LASTEXITCODE) { throw '合并编辑器打包失败。' }
     $native = (Get-ChildItem -LiteralPath "$root/native" -Filter '*.cs').FullName
@@ -70,8 +78,6 @@ try {
         & "$CacheDir/sync-test.exe"
         if ($LASTEXITCODE) { throw '分支同步测试失败。' }
     }
-    & moon build --target js --release
-    if ($LASTEXITCODE) { throw 'MoonBit 构建失败。' }
     $icon = Join-Path $CacheDir 'ZhiLanGit.ico'
     New-ZhiLanIcon -Destination $icon
     $dlls = @("$view/lib/net462/Microsoft.Web.WebView2.Core.dll","$view/lib/net462/Microsoft.Web.WebView2.WinForms.dll")
@@ -80,6 +86,10 @@ try {
     if ($GuiTest) { $desktop += '/define:GUI_TEST;TEST'; $desktop += (Join-Path $root "tests/GuiSmoke.cs") }
     & $csc @common @desktop @native
     if ($LASTEXITCODE) { throw 'Windows 桌面程序编译失败。' }
+    $compiler = "$CacheDir/zig-x86_64-windows-0.14.1"
+    Copy-Item -LiteralPath "$compiler/LICENSE" -Destination "$target/Zig-LICENSE.txt" -Force
+    Copy-Item -LiteralPath "$compiler/lib/libc/mingw/COPYING" -Destination "$target/MinGW-LICENSE.txt" -Force
+    Copy-Item -LiteralPath "$CacheDir/ZhiLanCore.dll" -Destination $target -Force
     Copy-Item -LiteralPath $dlls -Destination $target -Force
     Copy-Item -LiteralPath "$view/runtimes/win-x64/native/WebView2Loader.dll" -Destination $target -Force
     Copy-Item -LiteralPath "$view/LICENSE.txt" -Destination "$target/WebView2-LICENSE.txt" -Force
@@ -91,14 +101,15 @@ try {
     Copy-Item -LiteralPath "$root/_build/js/release/build/app/app.js" -Destination "$target/ui/app.js" -Force
     Copy-Item -LiteralPath "$root/editor/dist/merge.js" -Destination "$target/ui/merge.js" -Force
     Copy-Item -LiteralPath "$root/editor/dist/Editor-LICENSES.txt" -Destination $target -Force
-    foreach ($file in @('index.html','bridge.js','style.css','dialogs.css','diff.css','sync.css','mac.css','merge.css')) {
+    Copy-Item -LiteralPath "$root/_build/js/release/build/webview/webview.js" -Destination "$target/ui/bridge.js" -Force
+    foreach ($file in @('index.html','style.css','dialogs.css','diff.css','sync.css','mac.css','merge.css')) {
         Copy-Item -LiteralPath "$root/ui/$file" -Destination "$target/ui/$file" -Force
     }
     Write-Output "Built $target/ZhiLanGit.exe"
     if ($Zip) {
         $guide = "$root/docs/快速上手.md"
         if (Test-Path -LiteralPath $guide) { Copy-Item -LiteralPath $guide -Destination "$target/快速上手.md" -Force }
-        $zipPath = Join-Path $root 'release/ZhiLanGit-0.3.0-win-x64.zip'
+        $zipPath = Join-Path $root 'release/ZhiLanGit-0.4.0-win-x64.zip'
         Compress-Archive -LiteralPath $target -DestinationPath $zipPath -Force
         Get-FileHash -LiteralPath $zipPath -Algorithm SHA256 | Format-List Hash, Path
     }

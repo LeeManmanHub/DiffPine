@@ -1,4 +1,7 @@
 ///|
+using @gitcore {merge_lines, simple_merge}
+
+///|
 /// 三方分块的内容守恒、边界条件与简单冲突建议。@author liy
 test "three way simultaneous edits retain every side" {
   let base = "a\nb\nc\nd\ne\nf\ng\nh\ni"

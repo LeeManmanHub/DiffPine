@@ -1,6 +1,6 @@
 import {
+  "liy/zhilan/gitcore",
   "moonbitlang/core/json",
-  "moonbitlang/core/string",
 }
 
 pkgtype(kind: "executable")
