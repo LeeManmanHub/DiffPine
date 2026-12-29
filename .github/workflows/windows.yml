@@ -24,6 +24,9 @@ jobs:
       - name: Check, build and test offline fixtures
         run: |
           $ErrorActionPreference = 'Stop'
+          # 使用本次作业的短临时目录，避免测试隔离目录和检查点哈希叠加超过 MAX_PATH。@author liy
+          $env:TEMP = $env:RUNNER_TEMP
+          $env:TMP = $env:RUNNER_TEMP
           $cache = Join-Path $env:RUNNER_TEMP 'DiffPine-ci'
           ./scripts/Prepare-CI.ps1 -CacheDir $cache
           ./scripts/Measure-Languages.ps1 -Minimum 80
