@@ -21,7 +21,16 @@ try {
     & moon build engine --target native --release
     if ($LASTEXITCODE) { throw 'MoonBit 原生引擎编译失败。' }
     $out = "$PWD/_build/native/release/build"
-    $cores = (Get-ChildItem -LiteralPath "$out/.mooncakes/moonbitlang/core" -Filter '*.core' -Recurse -File).FullName
+    # 直接使用本次构建的包清单，兼容 SDK 预编译标准库和项目内编译两种布局。@author liy
+    $manifest = Get-Content -LiteralPath "$out/all_pkgs.json" -Encoding utf8 -Raw | ConvertFrom-Json
+    $cores = @(foreach ($pkg in $manifest.packages) {
+        if ($pkg.root -eq 'moonbitlang/core') {
+            $objectPath = [IO.Path]::ChangeExtension($pkg.artifact, '.core')
+            if (-not (Test-Path -LiteralPath $objectPath -PathType Leaf)) { throw "缺少标准库目标文件 $objectPath" }
+            $objectPath
+        }
+    })
+    if ($cores.Count -eq 0) { throw '构建清单中没有 MoonBit 标准库。' }
     # 独立链接静态算法包，DLL 只在本机调用，无需运行时安装 SDK。
     & moonc link-core @cores "$out/gitcore/gitcore.core" "$out/engine/engine.core" -main liy/diffpine/engine -target native -o "$out/engine.c" -exported_functions dispatch:engine_dispatch
     if ($LASTEXITCODE) { throw 'MoonBit 原生链接失败。' }
