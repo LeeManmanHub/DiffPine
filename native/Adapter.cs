@@ -23,7 +23,7 @@ namespace DiffPine
                 req.action, current.head, current.branch, current.raw, current.operation, current.mergeHead,
                 plan = plan == null ? "" : plan.secret, kind = req.kind ?? "", remote = req.remote ?? "",
                 target = req.target ?? "", source = req.source ?? "", oid = req.oid ?? "", version = req.version ?? "",
-                req.track, path = req.path ?? "", paths = req.paths ?? new string[0], message = req.message ?? "",
+                req.track, req.confirmDelete, path = req.path ?? "", paths = req.paths ?? new string[0], message = req.message ?? "",
                 query = req.query ?? "", req.skip
             };
             using (var selection = ((req.action == "commit" || req.action == "shelfSave") && req.kind == "selected") ||
@@ -43,6 +43,10 @@ namespace DiffPine
                             foreach (string path in index.paths) { Local(path, true); }
                             ChangeIndex(req, req.paths.Distinct(StringComparer.Ordinal).Select(p => current.Files[p]),
                                 () => git.Write(index.args, Git.Strict.GetBytes(String.Join("\0", index.paths) + "\0")));
+                            return "";
+                        case "rollbackHash": return Fingerprint(Local(data, true));
+                        case "applyRollback":
+                            ApplyRollback(req, Engine.Codec().Deserialize<Invocation>(data));
                             return "";
                         case "planDiff":
                             var part = Engine.Codec().Deserialize<Request>(data);

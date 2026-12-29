@@ -30,18 +30,20 @@
 }
 :root[data-theme=dark]:not([data-accent=teal],[data-accent=violet]) { --accent: #92caff; --accent-bg: #283f58; --brand: #326ba1; }
 body {
-  --inset: clamp(10px,1.35vw,24px);
-  --gap: clamp(13px,1.55vw,28px);
-  --full: clamp(226px,18.3vw,282px);
+  /* 限制大屏边距和导航宽度，额外空间留给差异区，保留用户拖动的文件树宽度。@author liy */
+  --inset: clamp(4px,.46vw,8px);
+  --gap: clamp(6px,.6vw,10px);
+  --full: clamp(204px,14vw,232px);
+  --rail: 62px;
   --width: var(--full);
   --step: clamp(32px,5.28vh,48px);
   --pad: clamp(5px,1.5vh,16px);
-  --curve: clamp(20px,2.1vw,32px);
+  --curve: clamp(16px,1.3vw,22px);
   background: var(--sky); flex-direction: row; gap: var(--gap); padding: var(--inset);
 }
-@media (max-width:1160px) { body { --width: 70px; } }
+@media (max-width:1160px) { body { --width: var(--rail); } }
 body[data-dock=wide] { --width: var(--full); }
-body[data-dock=rail] { --width: 70px; }
+body[data-dock=rail] { --width: var(--rail); }
 .sun {
   width: clamp(232px,38vh,375px); aspect-ratio: 1; position: fixed; border-radius: 50%;
   top: 45%; left: calc(var(--inset) + var(--width) + var(--gap) / 2 + clamp(34px,7vh,72px));
@@ -86,7 +88,7 @@ body:not([data-page=welcome]) .desk {
 #dock .dock-toggle:focus-visible::after { opacity: 1; }
 #dock .dock-toggle .i { height: 21px; }
 #dock :is(.dock-item>span,.dock-item>em,.identity div,.identity>.i,.dock-heading) {
-  opacity: clamp(0,(100cqw - 125px) / 90px,1);
+  opacity: clamp(0,(100cqw - 115px) / 85px,1);
 }
 #dock .dock-heading { display: flex; justify-content: space-between; align-items: center; margin: 0 15px 3px 24px; font-size: 12px; color: var(--faded); }
 #dock .dock-heading button { width: 29px; height: 27px; margin: 0; padding: 0; color: inherit; }
@@ -144,6 +146,7 @@ body:not([data-page=welcome]) .desk {
 }
 @container dock (max-width:115px) {
   #dock .dock-item { width: 46px; padding: 0; margin-inline: auto; }
+  #dock nav::before { inset-inline: calc((100% - 46px) / 2); }
   #dock :is(.dock-item>span,.dock-item>em,.identity div,.identity>.i,.dock-toggle strong,.dock-heading) { display: none; }
   #dock .dock-toggle::after { content: "展开导航栏"; }
   #dock .dock-toggle .brand { display:none; }
@@ -236,7 +239,7 @@ dialog { border-radius: 21px; }
 .horizon svg { display: block; width: 200%; height: 52px; fill: var(--sea); stroke: var(--rim); stroke-width: .8; stroke-dasharray: 610 2000; animation: ripples 32s linear infinite; }
 .horizon::after { content: ""; position: absolute; inset: 50px 0 0; background: linear-gradient(var(--sea),var(--depth)); }
 @media (max-height:700px) {
-  body { --inset: 8px; --step: clamp(26px,5.2vh,33px); --pad: 5px; }
+  body { --inset: 4px; --step: clamp(26px,5.2vh,33px); --pad: 5px; }
   #dock .identity { height: calc(var(--step) + 9px); }
   #dock .identity small { display: none; }
   #dock .identity i { transform: scale(.86); }

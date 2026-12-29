@@ -37,8 +37,8 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $fixture = Join-Path $case 'fixture.exe'
 & $csc /nologo /utf8output /codepage:65001 /platform:x64 /define:TEST /target:exe /r:System.Web.Extensions.dll "/out:$fixture" @native (Join-Path $root 'tests/BrowserFixture.cs')
 if ($LASTEXITCODE) { throw '测试宿主编译失败。' }
-$release = if ($SideBySide) { "$root/release/1.2.0" } else { "$root/release" }
-Expand-Archive -LiteralPath "$root/release/DiffPine-1.2.0-win-x64.zip" -DestinationPath $case
+$release = if ($SideBySide) { "$root/release/1.2.2" } else { "$root/release" }
+Expand-Archive -LiteralPath "$root/release/DiffPine-1.2.2-win-x64.zip" -DestinationPath $case
 $folder = Join-Path $case 'DiffPine/ui'
 foreach ($file in (Get-ChildItem -LiteralPath "$case/DiffPine" -File -Recurse)) {
     $relative = [IO.Path]::GetRelativePath($case,$file.FullName)

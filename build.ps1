@@ -21,7 +21,7 @@ $version = '1.0.3537.50'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $target = Join-Path $root 'release/DiffPine'
 # 旧版正在使用时，可选择在独立目录生成完整的新版本。
-if ($SideBySide) { $target = Join-Path $root 'release/1.2.0/DiffPine' }
+if ($SideBySide) { $target = Join-Path $root 'release/1.2.2/DiffPine' }
 if ($Preview) {
     if ($GuiTest -or $Zip) { throw '独立验证构建不用于桌面测试或正式发布。' }
     $target = Join-Path $root '.qa/preview/DiffPine'
@@ -115,7 +115,7 @@ try {
     if ($Zip) {
         $guide = "$root/docs/快速上手.md"
         if (Test-Path -LiteralPath $guide) { Copy-Item -LiteralPath $guide -Destination "$target/快速上手.md" -Force }
-        $zipPath = Join-Path $root 'release/DiffPine-1.2.0-win-x64.zip'
+        $zipPath = Join-Path $root 'release/DiffPine-1.2.2-win-x64.zip'
         Compress-Archive -LiteralPath $target -DestinationPath $zipPath -Force
         Get-FileHash -LiteralPath $zipPath -Algorithm SHA256 | Format-List Hash, Path
     }

@@ -47,6 +47,20 @@ pub fn Change::kind(self : Change, index : Bool) -> String {
 }
 
 ///|
+/// 按整条路径对比 HEAD。暂存删除后重建的同名文件仍属于已跟踪路径。@author liy
+pub fn Change::rollback_kind(self : Change) -> String {
+  if self.old != "" || self.conflict() {
+    return ""
+  }
+  match self.x + self.y {
+    "??" | " A" | "A " | "AM" | "AD" => "new"
+    "D " | "D?" | " D" | "MD" => "deleted"
+    " M" | "M " | "MM" => "modified"
+    _ => ""
+  }
+}
+
+///|
 /// 使用 NUL 分隔记录。保留空格、中文、特殊符号以及重命名前的路径。
 pub fn parse_status(raw : String) -> Array[Change] {
   let fields = raw.split(nul).to_array()

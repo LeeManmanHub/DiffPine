@@ -49,6 +49,7 @@ fn modal_glyph(name : String, danger : Bool) -> String {
     "blame" => "list"
     "page-diff" | "external-tool" => "split"
     "progress" => "refresh"
+    "rollback" => "undo"
     "confirm" => if danger { "alert" } else { "check" }
     "problem" => "alert"
     _ => "doc"
@@ -249,7 +250,7 @@ fn settings() -> Unit {
     "settings",
     "显示与快捷键",
     out.to_string(),
-    footer="<small>DiffPine 1.2.0　·　MoonBit / Windows x64</small>\{button("dismiss","","完成","",cls="primary")}",
+    footer="<small>DiffPine 1.2.2　·　MoonBit / Windows x64</small>\{button("dismiss","","完成","",cls="primary")}",
   )
 }
 

@@ -42,6 +42,8 @@ namespace DiffPine
             string notice;
             switch (req.action)
             {
+                case "rollback": notice = Execute(req); break;
+                case "rollbackPreview":
                 case "planPreview":
                 case "historyPreview": return Engine.Codec().DeserializeObject(Execute(req));
                 case "treeEdit":

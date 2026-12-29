@@ -1,6 +1,6 @@
 ///|
 /// 暂存和提交只传递明确的相对路径列表；回滚还会提交当前差异的版本标识。@author liy
-fn write_git(operation : String, payload : Json) -> Unit {
+fn write_git(operation : String, payload : Json, rollback_path~ : String = "") -> Unit {
   if app.busy || read_only() {
     return
   }
@@ -10,6 +10,9 @@ fn write_git(operation : String, payload : Json) -> Unit {
     payload,
     fn(result : WriteResult) {
       busy(false)
+      if rollback_path != "" {
+        choice.pending.remove(rollback_path)
+      }
       accept(result.snapshot, operation)
       toast(result.notice)
     },

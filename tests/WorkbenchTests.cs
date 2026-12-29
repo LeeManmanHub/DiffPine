@@ -478,12 +478,107 @@ namespace DiffPine
             Check(((Preview)repo.Dispatch(view)).text.Contains("+左边"), "第二父版本正文使用正确基线");
         }
 
+        // 验证真实索引、磁盘、恢复副本和右键预览的版本限制。@author liy
+        private static Request Rollback(string path, bool remove = false)
+        {
+            snap = repo.Refresh();
+            var req = Ask("rollbackPreview", path);
+            req.version = (string)Data(req)["version"];
+            req.action = "rollback";
+            req.confirmDelete = remove;
+            return req;
+        }
+
+        private static void Rollbacks()
+        {
+            Init("回滚");
+            const string a = "src/[id].java", keep = "src/i.java", fresh = "src/新增 文件.java";
+            Put(a, "原始\n"); Put(keep, "其他\n");
+            string head = Commit("回滚基线");
+            Put(keep, "其他暂存\n"); git.Write(new[] { "add", "--", keep });
+            Put(keep, "其他磁盘\n");
+            Put(a, "只修改\n");
+            var blocked = Rollback(a, true);
+            Denied(() => Run(blocked), "项目已经改变");
+            Check(Disk(a) == "只修改\n", "不能对已跟踪文件使用删除选项");
+            Run(Rollback(a));
+            Check(!snap.Files.ContainsKey(a) && Disk(a) == "原始\n", "未暂存修改直接回滚");
+            Put(a, "已暂存\n"); git.Write(new[] { "add", "--", a });
+            Run(Rollback(a));
+            Check(!snap.Files.ContainsKey(a) && Stage(a) == Disk(a) && Disk(a) == "原始\n", "暂存修改直接回滚");
+            Put(a, "独立暂存\n"); git.Write(new[] { "add", "--", a });
+            Put(a, "独立磁盘\n");
+            Run(Rollback(a));
+            Check(!snap.Files.ContainsKey(a) && Disk(a) == "原始\n", "同一路径的两层修改一并回滚");
+            var backups = Directory.GetDirectories(repo.RecoveryRoot).Select(folder =>
+                Engine.Codec().Deserialize<Recovery>(File.ReadAllText(Path.Combine(folder,"record.json"), Git.Strict))).ToArray();
+            var rec = Ask("recover");
+            rec.ticket = backups.Single(r => r.index && r.before == Git.Digest("独立暂存\n")).ticket;
+            Run(rec);
+            rec = Ask("recover");
+            rec.ticket = backups.Single(r => !r.index && r.before == Git.Digest("独立磁盘\n")).ticket;
+            Run(rec);
+            Check(Stage(a) == "独立暂存\n" && Disk(a) == "独立磁盘\n", "回滚前的暂存和磁盘版本可分别找回");
+            File.Delete(Path.Combine(root, a));
+            Run(Rollback(a));
+            Check(!snap.Files.ContainsKey(a) && Disk(a) == "原始\n", "暂存修改后本地删除可以恢复");
+            File.Delete(Path.Combine(root, a));
+            Run(Rollback(a));
+            Check(!snap.Files.ContainsKey(a) && Disk(a) == "原始\n", "未暂存删除可以恢复");
+            git.Write(new[] { "rm", "--", a });
+            Run(Rollback(a));
+            Check(!snap.Files.ContainsKey(a) && Disk(a) == "原始\n", "已暂存删除可以直接恢复");
+            git.Write(new[] { "rm", "--", a });
+            Put(a, "同名新内容\n");
+            Run(Rollback(a));
+            Check(Disk(a) == "原始\n" && !snap.Files.ContainsKey(a), "暂存删除后重建同名文件按已跟踪路径回滚");
+            Put(fresh, "未跟踪\r\n");
+            Run(Rollback(fresh));
+            Check(Disk(fresh) == "未跟踪\r\n" && snap.Files[fresh].X == "?", "未跟踪新增默认保留原始内容");
+            var old = Rollback(fresh, true);
+            Put(fresh, "后续修改\r\n");
+            Denied(() => Run(old), "项目已经改变");
+            Check(Disk(fresh) == "后续修改\r\n", "预览过期禁止删除");
+            Run(Rollback(fresh, true));
+            Check(!File.Exists(Path.Combine(root, fresh)), "明确选择后移除未跟踪文件");
+            rec = Ask("recover");
+            rec.ticket = Directory.GetDirectories(repo.RecoveryRoot).Select(Path.GetFileName).OrderByDescending(x => x).First();
+            Run(rec);
+            Check(Disk(fresh) == "后续修改\r\n", "删除的新增文件可原样找回");
+            Put(fresh, "暂存新文件\n"); git.Write(new[] { "add", "--", fresh });
+            Put(fresh, "暂存后又编辑\n");
+            Run(Rollback(fresh));
+            Check(Disk(fresh) == "暂存后又编辑\n" && snap.Files[fresh].X == "?", "部分暂存新文件保留磁盘最新版本");
+            git.Write(new[] { "add", "--", fresh });
+            File.Delete(Path.Combine(root, fresh));
+            Run(Rollback(fresh));
+            Check(Disk(fresh) == "暂存后又编辑\n" && snap.Files[fresh].X == "?", "新增暂存后文件丢失默认取回唯一暂存版本");
+            git.Write(new[] { "add", "--", fresh });
+            Run(Rollback(fresh, true));
+            Check(!snap.Files.ContainsKey(fresh) && !File.Exists(Path.Combine(root, fresh)), "已暂存新增可选删除本地文件");
+            Check(Disk(keep) == "其他磁盘\n" && Stage(keep) == "其他暂存\n" && snap.head == head, "无关路径、分支提交保持原样");
+            Init("首次提交前回滚");
+            Put(fresh, "未提交\n"); git.Write(new[] { "add", "--", fresh });
+            Run(Rollback(fresh));
+            Check(Disk(fresh) == "未提交\n" && snap.Files[fresh].X == "?", "首次提交前的新增文件同样保留");
+            // 用普通文件占住测试仓库的备份目录，确保备份失败时不会先撤销暂存或删除原件。
+            git.Write(new[] { "add", "--", fresh });
+            var remove = Rollback(fresh, true);
+            Directory.CreateDirectory(Path.GetDirectoryName(repo.RecoveryRoot));
+            File.WriteAllText(repo.RecoveryRoot, "备份目录不可用", Git.Strict);
+            bool stopped = false;
+            try { Run(remove); }
+            catch (InvalidOperationException) { stopped = true; }
+            catch (IOException) { stopped = true; }
+            Check(stopped && Disk(fresh) == "未提交\n" && Stage(fresh) == Disk(fresh), "备份受阻时保留磁盘和暂存内容");
+        }
+
         public static void Main()
         {
             Environment.SetEnvironmentVariable("GIT_ALLOW_PROTOCOL", "file");
             Environment.SetEnvironmentVariable("GIT_CONFIG_GLOBAL", Path.Combine(Git.Data, "empty.gitconfig"));
             Environment.SetEnvironmentVariable("GIT_CONFIG_NOSYSTEM", "1");
-            try { OperationConflicts(); Versions(); Trees(); Plans(); Review(); Shelves(); History(); }
+            try { Rollbacks(); OperationConflicts(); Versions(); Trees(); Plans(); Review(); Shelves(); History(); }
             catch (Exception error) { Console.Error.WriteLine(error); Environment.ExitCode = 1; return; }
             Console.WriteLine("PASS workbench: " + count);
         }

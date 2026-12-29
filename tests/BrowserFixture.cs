@@ -142,6 +142,7 @@ namespace DiffPine
             foreach (var file in snap.Files.Values)
             {
                 if (file.Conflict) { Record("conflict", file.Path); }
+                if (syncing && !file.Conflict && String.IsNullOrEmpty(file.Old)) { Record("rollbackPreview", file.Path); }
                 if (file.Pending) { Record("diff", file.Path, "work"); }
                 if (file.Staged) { Record("diff", file.Path, "index"); }
                 Record("log", file.Path);

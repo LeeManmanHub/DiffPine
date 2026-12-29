@@ -261,6 +261,52 @@ module.exports = async function workbench({w,get,git,repo,text,mode,check,click,
   await step('confirm');
   check(git('show','HEAD:'+mixed) === workspaceText.trim() && !git('status','--porcelain','--',mixed) && git('show',':观察.txt') === saved,
     '另一个计划可以完整提交，范围外的暂存文件未变');
+  // 回滚只作用于右键路径，新增文件每次都要重新选择是否删除。@author liy
+  const added = '回滚新增.txt';
+  const rollbackMenu = async file => {
+    menu(row(file));
+    check(text('#tree-menu [data-action=menu-restore]') === '回滚', '右键提供整文件回滚 ' + file);
+    await step('menu-restore',file);
+    check(mode('rollback') && text('dialog .target') === file, '确认框绑定右键路径 ' + file);
+  };
+  write(added,'新增文件保留\n');
+  git('add','--',added);
+  await step('refresh');
+  await step('select',orders);
+  await rollbackMenu(added);
+  check(!get('#rollback-delete').checked,'暂存新增默认保留本地文件');
+  get('#rollback-delete').click();
+  check(text('dialog [data-action=confirm]') === '备份并删除','删除选项明确切换为危险操作');
+  await step('dismiss');
+  check(git('show',':'+added) === '新增文件保留','取消回滚不修改索引');
+  await rollbackMenu(added);
+  check(!get('#rollback-delete').checked,'再次打开不记忆删除选项');
+  await step('confirm');
+  check(read(added) === '新增文件保留\n' && git('status','--porcelain','--',added).startsWith('??'),'暂存新增回滚后仍有未跟踪文件');
+  await step('toggle-file',added);
+  await rollbackMenu(added);
+  await step('confirm');
+  check(get('[data-action=toggle-file][data-value="'+added+'"]').getAttribute('aria-checked')==='false' &&
+    read(added)==='新增文件保留\n','未跟踪文件默认保留并移出本次提交');
+  await rollbackMenu(added);
+  get('#rollback-delete').click();
+  await step('confirm');
+  check(!fs.existsSync(path.join(repo,added)) && !get(row(added)), '明确选择后才移除新增文件');
+  git('rm','--',mixed);
+  await step('refresh');
+  await rollbackMenu(mixed);
+  check(!get('#rollback-delete') && text('dialog').includes('恢复此文件'), '暂存删除只显示恢复确认');
+  await step('confirm');
+  check(!git('status','--porcelain','--',mixed) && read(mixed)===workspaceText,'已暂存删除直接回滚到最近提交');
+  write(mixed,'一个修改\n');
+  git('add','--',mixed);
+  write(mixed,'另一个修改\n');
+  await step('refresh');
+  await rollbackMenu(mixed);
+  check(!get('#rollback-delete') && text('dialog').includes('单独备份'),'部分暂存同时显示两侧的备份提示');
+  await step('confirm');
+  check(read(mixed)===workspaceText && !git('status','--porcelain','--',mixed) && git('show',':观察.txt')===saved,
+    '整文件回滚后其他暂存路径未变化');
   // 用相同文件树生成跨页的临时提交历史，不切换或覆盖任何工作区文件。
   const prior = git('rev-parse','HEAD');
   const ref = 'refs/heads/long-history';

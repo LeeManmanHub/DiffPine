@@ -28,7 +28,7 @@ namespace DiffPine
                     { throw new InvalidOperationException("仅允许在本次样例旁操作一个工作树"); }
                     return repo.Dispatch(req);
                 case "trees": case "blame": case "scanDiff": case "pageDiff": case "pictures":
-                case "records": case "backupDiff": case "discardFiles": case "recover": case "planPreview":
+                case "rollbackPreview": case "rollback": case "records": case "backupDiff": case "discardFiles": case "recover": case "planPreview":
                 case "graph": case "historyRefs": case "compare": case "revisionInfo": case "historyPreview": case "historyApply":
                 case "refresh": case "diff": case "log": case "changed":
                 case "conflict": case "saveDraft": case "resolve": case "finishMerge": case "abortMerge":

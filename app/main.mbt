@@ -219,6 +219,14 @@ fn event(key : String, data : String) -> Unit {
       close_dialog()
       switch_tab("index")
     }
+    "rollback-delete" if app.dialog == "rollback" =>
+      put("rollback-submit", rollback_submit(checked("rollback-delete")))
+    // 新文件的删除选项必须在关闭弹窗、释放 DOM 前读取。
+    "confirm" if app.dialog == "rollback" => {
+      if app.confirm is Some(yes) {
+        yes()
+      }
+    }
     "confirm" => {
       let next = app.confirm
       close_dialog()
@@ -310,6 +318,7 @@ fn event(key : String, data : String) -> Unit {
     | "menu-seen"
     | "menu-external"
     | "menu-blame"
+    | "menu-discard"
     | "menu-restore"
     | "menu-reveal"
     | "menu-history" => file_command(key, data)

@@ -13,7 +13,7 @@
     postMessage(raw) {
       const req = JSON.parse(raw);
       if (req.id === 0 && req.action === 'editorState') { return; }
-      const file = ['diff','log','conflict','blame','pictures','scanDiff'].includes(req.action) ? req.path || '' : '';
+      const file = ['rollbackPreview','diff','log','conflict','blame','pictures','scanDiff'].includes(req.action) ? req.path || '' : '';
       const kind = ['diff','blame','pictures','graph','scanDiff'].includes(req.action) || req.kind === 'folder' ? req.kind : '';
       const revision = ['changed','revisionInfo'].includes(req.action) || kind === 'history' ? req.oid : '';
       let key = [req.action, file, kind, revision].join('|');

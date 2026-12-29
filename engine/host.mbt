@@ -130,6 +130,7 @@ priv struct Command {
   oid : String
   version : String
   track : Bool
+  confirmDelete : Bool
   path : String
   paths : Array[String]
   message : String
@@ -156,6 +157,7 @@ fn Command::execute(self : Command) -> String raise {
     "syncPreview" => Json(inspect_sync(self)).stringify()
     "syncApply" => apply_sync(self)
     "ignorePath" => ignore_path(self)
+    "rollbackPreview" | "rollback" => rollback_file(self)
     "stage" | "unstage" => select_files(self)
     "planPreview" if self.kind == "plan" => commit_selection(self)
     "commit" if self.kind == "selected" || self.kind == "plan" =>

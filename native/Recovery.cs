@@ -110,6 +110,37 @@ namespace DiffPine
             SaveRecord(entry);
         }
 
+        // 先备份受影响的磁盘和暂存版本，最后一次校验后才按 MoonBit 计划写入。@author liy
+        private void ApplyRollback(Request req, Invocation plan)
+        {
+            var entry = current.Files[req.path];
+            string file = Local(req.path, true);
+            bool remove = plan.target == "delete";
+            if (remove != req.confirmDelete || Fingerprint(file) != plan.input) { throw new InvalidOperationException(Stale); }
+            // 删除文件的磁盘内容已经不存在，写回前还需确认目标版本也在自动恢复的大小限制内。
+            if (plan.target == "restore" && Int64.Parse(git.Read("cat-file", "-s", Oid(current.head) + ":" + req.path).Trim()) > BackupLimit)
+            { throw new InvalidOperationException("目标版本超过 128 MB，已取消回滚。"); }
+            var copy = plan.target == "keep" ? null : PrepareFileBackup(req.path,
+                remove ? "回滚新增并删除本地文件" : "回滚文件", () => Fingerprint(file) == plan.input);
+            ChangeIndex(req, new[] { entry }, () => {
+                Verify(req, true);
+                if (Fingerprint(Local(req.path, true)) != plan.input) { throw new InvalidOperationException(Stale); }
+                // 已暂存新增、随后又从磁盘删除时，保留选项需要先取回索引中的唯一版本。
+                if (plan.target == "recover-new")
+                {
+                    git.Write(new[] { "restore", "--worktree", "--", req.path });
+                }
+                if (plan.args.Length > 0) { git.Write(plan.args); }
+                if (remove)
+                {
+                    if (Fingerprint(Local(req.path, true)) != copy.before)
+                    { throw new InvalidOperationException("本地文件已变化，已保留新内容，请刷新检查暂存状态。"); }
+                    File.Delete(file);
+                }
+                if (copy != null) { CompleteFileBackup(copy); }
+            });
+        }
+
         // 一份部分暂存的文件可能同时有 HEAD、暂存、工作区三个不同版本。
         // 在覆盖暂存区之前，保留原索引树和独立的原始内容，防止中间版本丢失。
         private void ChangeIndex(Request req, IEnumerable<Entry> selected, Action change)

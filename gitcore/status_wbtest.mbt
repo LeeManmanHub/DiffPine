@@ -33,8 +33,27 @@ test "索引删除后重新出现的路径保留双重状态" {
   ).unwrap()
   assert_eq(state.files.length(), 2)
   assert_true(state.files[0].partial())
+  assert_eq(state.files[0].rollback_kind(), "deleted")
   assert_true(state.files[1].conflict())
   assert_false(state.files[1].pending())
+}
+
+///|
+/// 只有相对 HEAD 真正新增的路径才能提供删除本地文件的选项。@author liy
+test "整文件回滚按两列状态分类，排除冲突、重命名与类型变化" {
+  for code in ["??", " A", "A ", "AM", "AD"] {
+    assert_eq(parse_status(code + " 新增.java" + nul)[0].rollback_kind(), "new")
+  }
+  for code in [" D", "D ", "MD"] {
+    assert_eq(parse_status(code + " 删除.java" + nul)[0].rollback_kind(), "deleted")
+  }
+  for code in [" M", "M ", "MM"] {
+    assert_eq(parse_status(code + " 修改.java" + nul)[0].rollback_kind(), "modified")
+  }
+  for code in ["AA", "DD", "UU", "UA", "DU", "RM", "C ", " T", "T "] {
+    let raw = [code + " 路径.java", "原名.java", ""].join(nul)
+    assert_eq(parse_status(raw)[0].rollback_kind(), "")
+  }
 }
 
 ///|

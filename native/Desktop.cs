@@ -228,7 +228,7 @@ namespace DiffPine
             {
                 case "blame": case "pictures": case "scanDiff": case "pageDiff": case "trees": case "graph": case "historyRefs":
                 case "revisionInfo": case "compare": case "backupDiff": case "shelves": case "shelfFiles":
-                case "refresh": case "diff": case "changed": case "log": case "records": case "branches": case "conflict": break;
+                case "rollbackPreview": case "refresh": case "diff": case "changed": case "log": case "records": case "branches": case "conflict": break;
                 default: modifying = true; break;
             }
             return await Task.Run(() => repo.Dispatch(req));

@@ -247,6 +247,7 @@ fn bind_events() -> Unit {
     match name {
       "scope" | "remote-name" | "diff-space" =>
         send(name, value=target.str("value"))
+      "rollback-delete" => send(name)
       "sync-track" =>
         send(name, value=if target.flag("checked") { "1" } else { "" })
       _ => ()

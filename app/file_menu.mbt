@@ -172,25 +172,20 @@ fn tree_menu(data : String) -> Unit {
         data=path,
       ),
     )
-    let current = app.focus == path && reader.files.is_empty()
-    let can_restore = if current {
-      app.preview.canRestore
-    } else {
-      is_past() || (kind == "work" && (file.y == "M" || file.y == "D"))
-    }
-    if !read_only() && can_restore {
-      let title = if is_past() {
-        if file.x == "D" {
-          "恢复删除前版本"
-        } else {
-          "还原此版本"
+    if !read_only() {
+      if is_past() {
+        if app.focus != path || !reader.files.is_empty() || app.preview.canRestore {
+          let title = if file.x == "D" { "恢复删除前版本" } else { "还原此版本" }
+          out.write_string(button("menu-restore", "undo", title, "", data=path, cls="danger-text"))
         }
       } else {
-        "丢弃改动"
+        if file.partial() && kind == "work" && can_discard(file) {
+          out.write_string(button("menu-discard", "undo", "仅丢弃未暂存改动", "保留暂存版本", data=path, cls="danger-text"))
+        }
+        if file.rollback_kind() != "" {
+          out.write_string(button("menu-restore", "undo", "回滚", "回滚此文件的全部改动", data=path, cls="danger-text"))
+        }
       }
-      out.write_string(
-        button("menu-restore", "undo", title, "", data=path, cls="danger-text"),
-      )
     }
   }
   out.write_string(
@@ -221,7 +216,8 @@ fn file_command(key : String, path : String) -> Unit {
       }
     "menu-blame" | "menu-external" =>
       start_inspection(file_versions(path, kind), key[5:].to_owned())
-    "menu-restore" => restore_file(file, kind)
+    "menu-restore" if !is_past() => rollback_preview(file)
+    "menu-restore" | "menu-discard" => restore_file(file, kind)
     "menu-reveal" =>
       signal(
         "reveal",
