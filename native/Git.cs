@@ -72,6 +72,18 @@ namespace DiffPine
     {
         internal static readonly UTF8Encoding Utf8 = new UTF8Encoding(false);
         internal static readonly UTF8Encoding Strict = new UTF8Encoding(false, true);
+
+        // .NET Framework 启动子进程时会立即刷新标准输入的 StreamWriter。
+        // 在 UTF-8 控制台下禁用前导码，防止 Git 的首个路径或补丁被加上 BOM。@author liy
+        static Git()
+        {
+            Encoding input = Console.InputEncoding;
+            if (input.CodePage == Utf8.CodePage && input.GetPreamble().Length > 0)
+            {
+                Console.InputEncoding = Utf8;
+            }
+        }
+
 #if TEST
         internal static readonly string Data = Path.Combine(Path.GetTempPath(), "DiffPine-Checks-" + Guid.NewGuid().ToString("N"));
 #else

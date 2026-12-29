@@ -108,6 +108,9 @@ namespace DiffPine
             string baseline = String.Join("\n", Enumerable.Range(1, 40).Select(i => "line " + i)) + "\n";
             Put(name, baseline);
             Put(other, "另一个内容\n");
+            // 标准输入的字节应与文件完全一致，包含 UTF-8 控制台下的首字节。@author liy
+            string blob = cli.Exec(new[] { "hash-object", "--stdin" }, File.ReadAllBytes(Full(other))).Require().Text;
+            Check(blob == cli.Read("hash-object", "--no-filters", "--", other), "Git stdin preserves UTF-8 bytes");
             Put("--help", "not an option\n");
             snap = repo.Refresh();
             Check(snap.Files.Count == 3 && new Repository(Full("模块 A")).Root == repo.Root, "open subfolder and enumerate untracked");
