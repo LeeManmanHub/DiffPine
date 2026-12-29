@@ -24,6 +24,7 @@ namespace DiffPine
         public int skip { get; set; }
         public string query { get; set; }
         public int context { get; set; }
+        public string space { get; set; }
         public string message { get; set; }
         public string version { get; set; }
         public int hunk { get; set; }
@@ -133,7 +134,7 @@ namespace DiffPine
             return result.Append('\\', n * 2).Append('"').ToString();
         }
 
-        private static byte[] Drain(Stream stream, int limit)
+        private static byte[] Drain(Stream stream, int limit, Action<byte[], int> consume = null)
         {
             using (var memory = new MemoryStream())
             {
@@ -141,6 +142,7 @@ namespace DiffPine
                 int count;
                 while ((count = stream.Read(buffer, 0, buffer.Length)) > 0)
                 {
+                    if (consume != null) { consume(buffer, count); }
                     int keep = Math.Min(count, limit + 1 - (int)memory.Length);
                     if (keep > 0) { memory.Write(buffer, 0, keep); }
                 }
@@ -148,7 +150,7 @@ namespace DiffPine
             }
         }
 
-        internal Result Exec(IEnumerable<string> args, byte[] input = null, int limit = 24 * 1024 * 1024, bool write = false, string temporaryIndex = null)
+        internal Result Exec(IEnumerable<string> args, byte[] input = null, int limit = 24 * 1024 * 1024, bool write = false, string temporaryIndex = null, Action<byte[], int> consume = null)
         {
             if (String.IsNullOrEmpty(Exe)) { throw new InvalidOperationException("未找到 Git for Windows，请先安装 Git 并重新打开 DiffPine。"); }
             var options = new[] { "--no-pager", "--literal-pathspecs", "-c", "core.quotepath=false", "-c", "color.ui=false",
@@ -175,7 +177,7 @@ namespace DiffPine
             if (!write) { start.EnvironmentVariables["GIT_OPTIONAL_LOCKS"] = "0"; }
             using (var proc = Process.Start(start))
             {
-                var output = Task.Run(() => Drain(proc.StandardOutput.BaseStream, limit));
+                var output = Task.Run(() => Drain(proc.StandardOutput.BaseStream, limit, consume));
                 var errors = Task.Run(() => Drain(proc.StandardError.BaseStream, 65536));
                 var stdin = Task.Run(() => {
                     try

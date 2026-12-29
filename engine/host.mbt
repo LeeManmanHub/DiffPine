@@ -143,6 +143,8 @@ priv struct Command {
 ///|
 fn Command::execute(self : Command) -> String raise {
   match self.action {
+    "trees" => Json(worktrees()).stringify()
+    "treeEdit" => manage_tree(self)
     "shelves" => list_shelves()
     "shelfFiles" => shelf_files(self.oid)
     "shelfSave" => save_shelf(self)
@@ -155,11 +157,18 @@ fn Command::execute(self : Command) -> String raise {
     "syncApply" => apply_sync(self)
     "ignorePath" => ignore_path(self)
     "stage" | "unstage" => select_files(self)
-    "commit" if self.kind == "selected" => commit_selection(self)
+    "planPreview" if self.kind == "plan" => commit_selection(self)
+    "commit" if self.kind == "selected" || self.kind == "plan" =>
+      commit_selection(self)
     "commit" => commit(self, false)
     "undo" => undo(self)
     "revert" => revert(self)
     "finishMerge" => finish_merge(self)
+    "historyPreview" | "historyApply" => history_operation(self)
+    "compare" => compare_revisions(self)
+    "graph" => history_graph(self)
+    "revisionInfo" => revision_info(self)
+    "historyRefs" => history_refs()
     "log" => history(self)
     _ => raise Rejected("未知操作。")
   }
@@ -186,8 +195,12 @@ fn ignore_path(cmd : Command) -> String raise {
   guard files.any(f => @gitcore.ignore_matches(f, cmd.path, folder)) else {
     raise Rejected(stale)
   }
-  if files.any(f => f.path.to_lower() == ".gitignore" && (f.x == "D" || f.y == "D")) {
-    raise Rejected("根目录的 .gitignore 正在删除，请先处理该改动。")
+  if files.any(f => {
+      f.path.to_lower() == ".gitignore" && (f.x == "D" || f.y == "D")
+    }) {
+    raise Rejected(
+      "根目录的 .gitignore 正在删除，请先处理该改动。",
+    )
   }
   host("appendIgnore", rule)
 }

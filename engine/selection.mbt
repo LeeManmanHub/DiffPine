@@ -24,10 +24,10 @@ fn real_tree() -> String raise {
 }
 
 ///|
-/// 同一路径若有部分暂存，永远选择索引版本。只在提交成功后同步从工作区提交的路径。
+/// 整个文件只取暂存版本。显式选取工作区块时，另行验证它与同一文件的既有暂存改动可以交换顺序。
 fn commit_selection(cmd : Command) -> String raise {
   guard !cmd.paths.is_empty() &&
-    !cmd.message.trim().is_empty() &&
+    (cmd.action == "planPreview" || !cmd.message.trim().is_empty()) &&
     !cmd.message.contains(nul) else {
     raise Rejected("请勾选文件并填写提交说明。")
   }
@@ -35,6 +35,11 @@ fn commit_selection(cmd : Command) -> String raise {
   for f in parse_status(cmd.raw) {
     files[f.path] = f
   }
+  let planned = cmd.kind == "plan"
+  let assignments = if planned { plan_items(cmd) } else { Map([]) }
+  let groups = []
+  let sync_paths = []
+  let mixed = []
   let cached = []
   let working = []
   let expected : Map[String, Bool] = Map([])
@@ -43,6 +48,29 @@ fn commit_selection(cmd : Command) -> String raise {
       !f.conflict() &&
       !expected.contains(path) else {
       raise Rejected(stale)
+    }
+    if assignments.get(path) is Some(item) {
+      let separate = item.kind == "work" &&
+        !item.parts.is_empty() &&
+        f.x == "M" &&
+        f.y == "M"
+      if (item.kind == "index") != f.staged() && !separate {
+        raise Rejected(
+          "计划中的版本来源已变化，请重新分配：" + path,
+        )
+      }
+      if !item.parts.is_empty() {
+        ignore(host("workPath", path))
+        groups.push(item)
+        if separate {
+          mixed.push(item)
+        }
+        if !f.staged() || separate {
+          sync_paths.push(path)
+        }
+        expected[path] = true
+        continue
+      }
     }
     let list = if f.staged() { cached } else { working }
     if !f.staged() {
@@ -69,6 +97,7 @@ fn commit_selection(cmd : Command) -> String raise {
       },
     ]),
   )
+  let base = if planned { shelf_tree() } else { "" }
   if !cached.is_empty() {
     ignore(isolated(selected_restore(before), input=cached.join(nul) + nul))
   }
@@ -79,6 +108,19 @@ fn commit_selection(cmd : Command) -> String raise {
         input=working.join(nul) + nul,
       ),
     )
+  }
+  for item in groups {
+    apply_plan_part(item) catch {
+      error =>
+        if item.kind == "work" && files[item.path].staged() {
+          raise Rejected(
+            "此区块依赖暂存改动或内容已变化，无法单独提交：" +
+            item.path,
+          )
+        } else {
+          raise error
+        }
+    }
   }
   // 逐个验证实际路径，禁止隐式带上同名目录、旧路径或其他暂存内容。
   let paths = isolated([
@@ -100,7 +142,14 @@ fn commit_selection(cmd : Command) -> String raise {
     )
   }
   let tree = oid(isolated(["write-tree"]).trim().to_owned())
+  let projection = project_mixed_index(mixed, base, tree, before)
   verify()
+  if planned {
+    let result = check_plan(cmd, base, tree, before, projection)
+    if cmd.action == "planPreview" {
+      return result
+    }
+  }
   ignore(
     isolated(
       ["commit", "--quiet", "--file=-", "--cleanup=whitespace"],
@@ -116,8 +165,9 @@ fn commit_selection(cmd : Command) -> String raise {
       return note +
         "。钩子或其他进程修改了提交或暂存区，请检查提交历史和暂存区。"
     }
+    working.append(sync_paths[:])
     if !working.is_empty() {
-      write(selected_restore(id), input=working.join(nul) + nul)
+      write(selected_restore(projection), input=working.join(nul) + nul)
     }
     note
   } catch {

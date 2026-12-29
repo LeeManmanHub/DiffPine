@@ -1,6 +1,6 @@
 name = "liy/diffpine"
 
-version = "0.7.2"
+version = "1.2.0"
 
 readme = "README.md"
 

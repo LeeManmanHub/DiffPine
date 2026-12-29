@@ -88,6 +88,18 @@ fn request(
 
 ///|
 fn respond(id : Int32, ok : Bool, text : String) -> Unit {
+  if id == 0 && text == "watch-unavailable" {
+    note("文件系统监听不可用，按 F5 刷新项目。", true)
+    return
+  }
+  if id == 0 && text == "watch" {
+    if channel.composing {
+      send("watch-later")
+    } else {
+      send(text)
+    }
+    return
+  }
   if id == 0 && text == "exit" {
     exit_editor()
     return

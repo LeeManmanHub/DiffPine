@@ -133,6 +133,7 @@ fn effect(name : String, text : String) -> Unit {
       for row in by_id("dialog").all("[data-action=plan-file]") {
         row.toggle("active", row.data("value") == text)
       }
+    "graph-focus" => reveal(".dp-graph-row.active")
     "block" => move_block(text == "next")
     _ => ()
   }

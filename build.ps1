@@ -21,7 +21,7 @@ $version = '1.0.3537.50'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $target = Join-Path $root 'release/DiffPine'
 # 旧版正在使用时，可选择在独立目录生成完整的新版本。
-if ($SideBySide) { $target = Join-Path $root 'release/0.7.2/DiffPine' }
+if ($SideBySide) { $target = Join-Path $root 'release/1.2.0/DiffPine' }
 if ($Preview) {
     if ($GuiTest -or $Zip) { throw '独立验证构建不用于桌面测试或正式发布。' }
     $target = Join-Path $root '.qa/preview/DiffPine'
@@ -80,6 +80,10 @@ try {
         if ($LASTEXITCODE) { throw '分支同步测试编译失败。' }
         & "$CacheDir/sync-test.exe"
         if ($LASTEXITCODE) { throw '分支同步测试失败。' }
+        & $csc @common /define:TEST /target:exe "/out:$CacheDir/workbench-test.exe" @testSrc (Join-Path $root "tests/WorkbenchTests.cs")
+        if ($LASTEXITCODE) { throw '工作台测试编译失败。' }
+        & "$CacheDir/workbench-test.exe"
+        if ($LASTEXITCODE) { throw '工作台测试失败。' }
     }
     $icon = Join-Path $root 'editor/dist/DiffPine.ico'
     $dlls = @("$view/lib/net462/Microsoft.Web.WebView2.Core.dll","$view/lib/net462/Microsoft.Web.WebView2.WinForms.dll")
@@ -104,14 +108,14 @@ try {
     Copy-Item -LiteralPath "$root/editor/dist/merge.js" -Destination "$target/ui/merge.js" -Force
     Copy-Item -LiteralPath "$root/editor/dist/Editor-LICENSES.txt" -Destination $target -Force
     Copy-Item -LiteralPath "$root/_build/js/release/build/webview/webview.js" -Destination "$target/ui/bridge.js" -Force
-    foreach ($file in @('index.html','diffpine.svg','style.css','dialogs.css','diff.css','sync.css','mac.css','merge.css','tide.css','surfaces.css')) {
+    foreach ($file in @('index.html','diffpine.svg','style.css','dialogs.css','diff.css','sync.css','mac.css','merge.css','tide.css','surfaces.css','workspace.css')) {
         Copy-Item -LiteralPath "$root/ui/$file" -Destination "$target/ui/$file" -Force
     }
     Write-Output "Built $target/DiffPine.exe"
     if ($Zip) {
         $guide = "$root/docs/快速上手.md"
         if (Test-Path -LiteralPath $guide) { Copy-Item -LiteralPath $guide -Destination "$target/快速上手.md" -Force }
-        $zipPath = Join-Path $root 'release/DiffPine-0.7.2-win-x64.zip'
+        $zipPath = Join-Path $root 'release/DiffPine-1.2.0-win-x64.zip'
         Compress-Archive -LiteralPath $target -DestinationPath $zipPath -Force
         Get-FileHash -LiteralPath $zipPath -Algorithm SHA256 | Format-List Hash, Path
     }

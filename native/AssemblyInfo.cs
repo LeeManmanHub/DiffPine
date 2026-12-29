@@ -6,6 +6,6 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyDescription("按目录审阅 Git 改动和提交记录")]
 [assembly: AssemblyCompany("liy")]
 [assembly: AssemblyProduct("DiffPine")]
-[assembly: AssemblyVersion("0.7.2.0")]
-[assembly: AssemblyFileVersion("0.7.2.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 [assembly: ComVisible(false)]

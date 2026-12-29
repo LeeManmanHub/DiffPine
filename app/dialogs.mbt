@@ -1,12 +1,17 @@
 ///|
 /// 模态窗口统一拦截写入前的确认、设置和恢复操作。@author liy
 fn close_dialog() -> Unit {
+  inspector.serial += 1
+  if app.dialog == "code-search" {
+    search_code.serial += 1
+  }
   if app.dialog == "merge-editor" {
     destroy_merge_editor()
   }
   refs.plan = None
   refs.revision = ""
   app.dialog = ""
+  retry_watch()
   app.confirm = None
   effect("dialog", "")
   put("dialog", "")
@@ -16,6 +21,8 @@ fn close_dialog() -> Unit {
 /// 共享窗口图标，确认窗口按实际操作区分普通提交和危险操作。
 fn modal_glyph(name : String, danger : Bool) -> String {
   match name {
+    "projects" | "project-edit" => "projects"
+    "trees" | "tree-form" => "branch"
     "open" => "folder-open"
     "clone" | "sync" | "remotes" | "remote-form" => "cloud"
     "branches" | "branch-form" | "plan" => "branch"
@@ -33,6 +40,14 @@ fn modal_glyph(name : String, danger : Bool) -> String {
     | "merge-editor"
     | "prepare-info"
     | "prepare-queue" => "merge"
+    "graph" | "branch-at" => "branch"
+    "code-search" => "search"
+    "amend" | "revision-card" => "commit"
+    "range-form" | "backup-diff" => "split"
+    "project-rules" => "settings"
+    "batches" | "batch-detail" | "assign" => "box"
+    "blame" => "list"
+    "page-diff" | "external-tool" => "split"
     "progress" => "refresh"
     "confirm" => if danger { "alert" } else { "check" }
     "problem" => "alert"
@@ -92,7 +107,14 @@ fn open_dialog() -> Unit {
     "open",
     "打开本地仓库",
     content,
-    footer=button("clone", "cloud", "克隆仓库", "", cls="outlined"),
+    footer=button(
+        "projects",
+        "projects",
+        "多仓库工作台",
+        "",
+        cls="outlined",
+      ) +
+      button("clone", "cloud", "克隆仓库", "", cls="outlined"),
   )
 }
 
@@ -154,6 +176,14 @@ fn settings() -> Unit {
   }
   out.write_string(
     flag(
+      "auto-watch",
+      "自动刷新",
+      "保存文件或切换分支后，自动读取磁盘变化",
+      nav.watching,
+    ),
+  )
+  out.write_string(
+    flag(
       "compact",
       "压缩单子目录",
       "合并显示单一路径，如 web/src/views",
@@ -201,7 +231,7 @@ fn settings() -> Unit {
     )
   }
   out.write_string(
-    "</div></div><div class='preference'><b>工作区快捷键</b>\{button("shortcuts","","自定义快捷键","",cls="outlined")}</div></section></div><section class='pref-keys'><h3>\{icon("merge")}合并编辑器快捷键</h3><div class='shortcuts'>",
+    "</div></div><div class='preference'><b>外部差异工具</b>\{button("tool-settings","split","配置程序","",cls="outlined")}</div><div class='preference'><b>工作区快捷键</b>\{button("shortcuts","","自定义快捷键","",cls="outlined")}</div></section></div><section class='pref-keys'><h3>\{icon("merge")}合并编辑器快捷键</h3><div class='shortcuts'>",
   )
   for
     pair in [
@@ -219,7 +249,7 @@ fn settings() -> Unit {
     "settings",
     "显示与快捷键",
     out.to_string(),
-    footer="<small>DiffPine 0.7.2　·　MoonBit / Windows x64</small>\{button("dismiss","","完成","",cls="primary")}",
+    footer="<small>DiffPine 1.2.0　·　MoonBit / Windows x64</small>\{button("dismiss","","完成","",cls="primary")}",
   )
 }
 
@@ -256,6 +286,14 @@ fn records() -> Unit {
         "<div class='record'><div class='truncate'><b title='\{h(item.path)}'>\{h(item.path)}</b><small>\{h(local_date(item.date))} · \{h(item.label)}</small></div>",
       )
       out.write_string(
+        button(
+          "backup-diff",
+          "split",
+          "对比",
+          "比较当前内容与备份",
+          data=item.ticket,
+          cls="outlined",
+        ) +
         button(
           "recover",
           "recover",

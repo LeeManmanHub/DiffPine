@@ -48,6 +48,7 @@ fn select_plan_file(path : String) -> Unit {
   let serial = refs.serial
   let payload : Json = {
     "oid": Json(refs.revision),
+    "source": Json(versions.base),
     "kind": "history",
     "path": Json(path),
     "context": Json(app.context),
@@ -61,6 +62,18 @@ fn select_plan_file(path : String) -> Unit {
       if serial != refs.serial || app.dialog != "plan-review" {
         return
       }
+      if data.paged && !picture_file(path) {
+        let pair : FileVersions = {
+          path,
+          kind: "history",
+          oid: refs.revision,
+          source: versions.base,
+          space: "",
+          context: app.context,
+        }
+        start_inspection(pair, "embedded")
+        return
+      }
       let patch = parse_patch(data.text)
       let out = StringBuilder()
       out.write_string(
@@ -68,6 +81,21 @@ fn select_plan_file(path : String) -> Unit {
       )
       render_patch(out, preview=data, patch~, browsing=true)
       put("plan-file-body", out.to_string())
+      if picture_file(path) && patch.hunks.is_empty() {
+        let pair : FileVersions = {
+          path,
+          kind: "history",
+          oid: refs.revision,
+          source: versions.base,
+          space: "",
+          context: app.context,
+        }
+        read_pictures(pair, fn(html) {
+          if serial == refs.serial && app.dialog == "plan-review" && html != "" {
+            put("sync-diff-scroll", html)
+          }
+        })
+      }
     },
     fail=fn(msg) {
       if serial == refs.serial && app.dialog == "plan-review" {
@@ -89,6 +117,7 @@ fn review_in_plan(id : String) -> Unit {
   app.confirm = None
   refs.serial += 1
   let serial = refs.serial
+  versions.base = ""
   refs.revision = id
   let caption = if plan.direction == "push" {
     "推送"

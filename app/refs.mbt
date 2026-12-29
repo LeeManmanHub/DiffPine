@@ -259,8 +259,12 @@ fn repo_write(op : String, args : Json, title : String, wait : String) -> Unit {
       refs.committed = ""
       close_dialog()
       accept(data.snapshot, op)
-      if op == "syncApply" && merging() {
+      if (op == "syncApply" || op == "historyApply" || op == "shelfApply") &&
+        merging() {
         merge_queue()
+      } else if op == "treeEdit" {
+        show_trees()
+        toast(data.notice)
       } else if op == "fetch" {
         load_refs("branches", remote=refs.remote)
       } else {

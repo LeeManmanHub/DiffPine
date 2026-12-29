@@ -8,11 +8,29 @@ struct Folder {
   mut selected : Int32
   mut conflicts : Int32
   mut seen : Int32
+  mut added : Int32
+  mut deleted : Int32
+  mut modified : Int32
+  mut partial : Int32
+  mut fresh : Int32
 }
 
 ///|
 fn Folder::new(path : String) -> Folder {
-  { path, dirs: {}, files: [], count: 0, selected: 0, conflicts: 0, seen: 0, }
+  {
+    path,
+    dirs: {},
+    files: [],
+    count: 0,
+    selected: 0,
+    conflicts: 0,
+    seen: 0,
+    added: 0,
+    deleted: 0,
+    modified: 0,
+    partial: 0,
+    fresh: 0,
+  }
 }
 
 ///|
@@ -21,6 +39,15 @@ fn Folder::accumulate(self : Folder, file : Change, reviewed : Bool) -> Unit {
   self.selected += included(file).to_int()
   self.conflicts += file.conflict().to_int()
   self.seen += reviewed.to_int()
+  // 每个文件仅计一次，部分暂存独立计数，目录和该视图里的文件状态保持一致。
+  self.partial += file.partial().to_int()
+  match file.kind((is_index() && file.staged()) || is_past()) {
+    "A" => self.added += 1
+    "D" => self.deleted += 1
+    "?" => self.fresh += 1
+    "U" => ()
+    _ => self.modified += 1
+  }
 }
 
 ///|

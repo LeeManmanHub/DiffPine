@@ -182,8 +182,8 @@ fn undo(cmd : Command) -> String raise {
   }
   verify()
   write([
-    "update-ref", "-m", "diffpine: undo last local commit (keep index)", "HEAD", parent,
-    id,
+    "update-ref", "-m", "diffpine: undo last local commit (keep index)", "HEAD",
+    parent, id,
   ])
   "已撤销最近提交，代码保留在暂存区"
 }
@@ -239,7 +239,26 @@ fn history(cmd : Command) -> String raise {
   ]
   let query = cmd.query.trim().to_owned()
   let mut at = cmd.head
-  if query.length() >= 7 && query.length() <= 64 && hex(query.to_lower()) {
+  if query.has_prefix("代码:") || query.has_prefix("diff:") {
+    let word = if query.has_prefix("代码:") {
+      query[3:].to_owned()
+    } else {
+      query[5:].to_owned()
+    }
+    if word.is_empty() || control_char(word) {
+      raise Rejected("请在前缀后输入要查找的代码。")
+    }
+    // -G 使用正则，按字面搜索时先转义元字符，避免误将用户输入解释为表达式。
+    let escaped = StringBuilder()
+    for ch in word {
+      let c = ch.to_string()
+      if "\\.^$[](){}|*+?".contains(c) {
+        escaped.write_string("\\")
+      }
+      escaped.write_string(c)
+    }
+    args.append(["--no-ext-diff", "--no-textconv", "-G" + escaped.to_string()])
+  } else if query.length() >= 7 && query.length() <= 64 && hex(query.to_lower()) {
     let rev = attempt(["rev-parse", "--verify", "--quiet", query + "^{commit}"])
     if rev.code != 0 {
       return ""
@@ -261,7 +280,9 @@ fn history(cmd : Command) -> String raise {
   }
   if cmd.path != "" {
     ignore(host("path", cmd.path))
-    args.push("--follow")
+    if cmd.kind != "folder" {
+      args.push("--follow")
+    }
   }
   args.append([at, "--"])
   if cmd.path != "" {

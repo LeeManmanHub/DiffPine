@@ -109,6 +109,11 @@ async function test() {
   w.eval(file('bridge.js'));
   w.eval(file('app.js'));
   await waitFor(() => branch() === original);
+  if (scenario === 'workbench') {
+    await require('./workbench-flow.cjs')({ w,get,git,repo,text,mode,check,click,fill,waitFor,channel,failures,pause });
+    console.log('PASS workbench flow:', count);
+    return;
+  }
   check(w.document.title === 'DiffPine' && text('.brand') === 'DiffPine' &&
     get('.brand .logo').getAttribute('src') === './diffpine.svg', '标题、品牌与图标使用 DiffPine');
   check(text('[data-action="push"] em') === '1', '打开样例并显示待推送数量');

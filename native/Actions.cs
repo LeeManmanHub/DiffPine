@@ -14,6 +14,7 @@ namespace DiffPine
             Verify(req, false);
             switch (req.action)
             {
+                case "backupDiff": return BackupDiff(req);
                 case "pointList": return PointList();
                 case "pointCreate": return CreatePoint(req);
                 case "pointCompare": return ComparePoints(req);
@@ -21,9 +22,16 @@ namespace DiffPine
                 case "pointDelete":
                     foreach (var id in req.paths) { ReadPoint(id); DeletePoint(id); }
                     return PointList();
+                case "trees":
+                case "compare": case "graph": case "revisionInfo":
+                    return Engine.Codec().DeserializeObject(Execute(req));
+                case "historyRefs":
                 case "log": return new { raw = Execute(req) };
                 case "changed": return Changed(req.oid);
                 case "diff": return Diff(req);
+                case "scanDiff": case "pageDiff": return PageDiff(req);
+                case "pictures": return Pictures(req);
+                case "blame": return Blame(req);
                 case "shelves": case "shelfFiles": return Engine.Codec().DeserializeObject(Execute(req));
                 case "branches": return Engine.Codec().Deserialize<BranchList>(Execute(req));
                 case "conflict": return ReadConflict(req);
@@ -34,6 +42,11 @@ namespace DiffPine
             string notice;
             switch (req.action)
             {
+                case "planPreview":
+                case "historyPreview": return Engine.Codec().DeserializeObject(Execute(req));
+                case "treeEdit":
+                case "historyApply": notice = Execute(req); break;
+                case "discardFiles": notice = DiscardFiles(req); break;
                 case "pointRestore": notice = RestorePoint(req); break;
                 case "syncPreview": return InspectSync(req);
                 case "syncApply": notice = ApplySync(req); break;

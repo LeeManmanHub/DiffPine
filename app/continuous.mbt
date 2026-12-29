@@ -156,6 +156,7 @@ fn load_read_item(
     "path": Json(path),
     "kind": Json(kind),
     "context": Json(app.context),
+    "space": Json(nav.space),
     "oid": Json(app.selected),
   }
   request(
@@ -197,7 +198,7 @@ fn load_read_item(
 
 ///|
 fn toggle_line(key : String) -> Unit {
-  if !app.preview.canHunk || read_only() || app.loading {
+  if !app.preview.canLines || read_only() || app.loading {
     return
   }
   if chosen_lines.contains(key) {
@@ -210,7 +211,7 @@ fn toggle_line(key : String) -> Unit {
 
 ///|
 fn apply_lines() -> Unit {
-  if chosen_lines.is_empty() || !app.preview.canHunk {
+  if chosen_lines.is_empty() || !app.preview.canLines {
     return
   }
   let args : Json = {

@@ -245,7 +245,7 @@ fn remember_position() -> Unit {
   review.cursor = pos
   save(branch_key("cursor", app.repo), Json(pos).stringify())
   track_scroll(
-    branch_key("scroll", app.repo),
+    branch_key("scroll-" + app.tab, app.repo),
     Json(pos).stringify(),
     version_stamp(app.focus, app.kind),
   )

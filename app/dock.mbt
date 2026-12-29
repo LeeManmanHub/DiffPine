@@ -72,6 +72,14 @@ fn render_header() -> Unit {
   out.write_string("<div class='dock-heading'><span>当前项目</span>")
   out.write_string(
     dock_action(
+      "projects",
+      "projects",
+      "多仓库工作台",
+      cls="dp-dock-project",
+    ),
+  )
+  out.write_string(
+    dock_action(
       "open",
       "plus",
       "打开仓库",

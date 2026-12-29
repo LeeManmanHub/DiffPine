@@ -54,6 +54,15 @@ fn render_welcome() -> Unit {
   out.write_string(
     button("clone", "cloud", "克隆仓库", "", cls="outlined broad"),
   )
+  out.write_string(
+    button(
+      "projects",
+      "projects",
+      "多仓库工作台",
+      "",
+      cls="outlined broad",
+    ),
+  )
   out.write_string(open_form(welcome=true))
   out.write_string(
     "</div><div class='recents'><h3>最近打开</h3><div class='scroll'>\{recent_html()}</div></div></section>",
@@ -76,7 +85,7 @@ fn render_composer() -> Unit {
   let hint = if app.repo.head == "" { "首次提交" } else { "本地提交" }
   let out = StringBuilder()
   out.write_string(
-    "<div class='composer-head'><b>\{hint}</b><button class='link' \{action("tab","index")}>已勾选 \{count} 个\{icon("right")}</button></div>",
+    "<div class='composer-head'><b>\{hint}</b><div class='tools'>\{button("batches","box",if tasks.list.is_empty() {"计划"} else {"计划 \{tasks.list.length()}"},"多任务提交计划",cls="dp-plans")}\{button("template","doc","","用模板填写提交说明")}\{button("project-rules","settings","","提交规则与模板")}</div><button class='link' \{action("tab","index")}>已勾选 \{count} 个\{icon("right")}</button></div>",
   )
   out.write_string(
     "<div id='range-warning'>\{range_hint()}</div><textarea spellcheck='false' id='message' placeholder='填写提交说明…' maxlength='24000'>\{h(app.draft)}</textarea>",

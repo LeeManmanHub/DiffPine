@@ -10,7 +10,8 @@ namespace DiffPine
     internal sealed class Preview
     {
         public string text = "", notice = "", version = "";
-        public bool canHunk, canRestore;
+        public bool canHunk, canRestore, canLines, paged;
+        public string[] blockKeys = new string[0];
     }
 
     internal sealed partial class Repository
@@ -27,6 +28,32 @@ namespace DiffPine
             return Git.Digest(File.ReadAllBytes(full));
         }
 
+        // 原始视图和分段视图复用相同的路径、空白选项与版本边界。
+        private List<string> PatchArgs(Request req, Entry file)
+        {
+            bool work = req.kind == "work", index = req.kind == "index", past = req.kind == "history";
+            var args = past ? TreeArgs(req.oid, req.source) : new List<string> { "diff", "--no-ext-diff", "--no-textconv", "--find-renames" };
+            int context = req.context == 8 || req.context == 20 ? req.context : 3;
+            args.InsertRange(1, new[] { "-p", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--no-relative",
+                "--output-indicator-new=+", "--output-indicator-old=-", "--output-indicator-context= ", "--unified=" + context });
+            // 忽略空白仅用于阅读，转换后的行号不能传给 apply。
+            bool filtered = req.space == "all" || req.space == "end" || req.space == "cr";
+            if (filtered)
+            {
+                args.Add(req.space == "all" ? "--ignore-all-space" : req.space == "end" ? "--ignore-space-at-eol" : "--ignore-cr-at-eol");
+            }
+            if (index) { args.Add("--cached"); }
+            bool fresh = work && file.Y == "?";
+            if (fresh) {
+                args.Add("--no-index");
+            }
+            args.Add("--");
+            if (fresh) { args.Add("/dev/null"); }
+            args.Add(file.Path);
+            if (!work && !String.IsNullOrEmpty(file.Old)) { args.Add(file.Old); }
+            return args;
+        }
+
         private Preview Diff(Request req)
         {
             Entry file = Find(req);
@@ -35,16 +62,15 @@ namespace DiffPine
             if (file.Conflict) { view.notice = "双击文件或选择“三栏解决冲突”，再核对并应用结果。"; return view; }
             if (!(work || index || past) || (work && !file.Pending) || (index && !file.Staged))
             { throw new InvalidOperationException(Stale); }
-            var args = past ? TreeArgs(req.oid) : new List<string> { "diff", "--no-ext-diff", "--no-textconv", "--find-renames" };
-            int context = req.context == 8 || req.context == 20 ? req.context : 3;
-            args.InsertRange(1, new[] { "-p", "--no-color", "--src-prefix=a/", "--dst-prefix=b/", "--no-relative",
-                "--output-indicator-new=+", "--output-indicator-old=-", "--output-indicator-context= ", "--unified=" + context });
-            if (index) { args.Add("--cached"); }
+            bool filtered = req.space == "all" || req.space == "end" || req.space == "cr";
+            if (filtered) { view.notice = "已隐藏部分空白变化。切回原始差异后可进行区块操作和完整审阅。"; }
             string full = null, before = "";
             bool fresh = work && file.Y == "?";
             try
             {
                 full = Local(file.Path, true);
+                if (fresh && new FileInfo(full).Length > PreviewLimit)
+                { view.paged = true; view.notice = "新文件超过 2 MB，可分段阅读原始差异。"; return view; }
                 if (work || past) { before = Fingerprint(full); }
             }
             catch (Exception ex)
@@ -52,21 +78,13 @@ namespace DiffPine
                 view.notice = ex.Message;
                 if (fresh) { return view; }
             }
-            if (fresh)
-            {
-                if (new FileInfo(full).Length > PreviewLimit)
-                { view.notice = "新文件超过 2 MB，已跳过文本预览。仍可在目录树中暂存。"; return view; }
-                args.Add("--no-index");
-            }
-            args.Add("--");
-            if (fresh) { args.Add("/dev/null"); }
-            args.Add(file.Path);
-            if (!work && !String.IsNullOrEmpty(file.Old)) { args.Add(file.Old); }
+            var args = PatchArgs(req, file);
             var result = git.Exec(args, limit: PreviewLimit);
             if (fresh) { result.Require(0, 1); } else { result.Require(); }
             if (result.Truncated || result.Bytes.Count(b => b == 10) > 24000)
             {
-                view.notice = "差异超过 2 MB 或 24,000 行，已跳过渲染。可在编辑器中检查文件。";
+                view.paged = true;
+                view.notice = "差异超过 2 MB 或 24,000 行，可分段阅读原始差异。";
                 return view;
             }
             bool valid = true;
@@ -79,10 +97,19 @@ namespace DiffPine
             }
             if (before != "" && Fingerprint(full) != before) { throw new InvalidOperationException(Stale); }
             view.version = Git.Digest(req.kind + "\0" + req.path + "\0" + (req.oid ?? "") + "\0" + Git.Digest(result.Bytes) + "\0" + before);
-            view.canRestore = before != "" && (past || (work && !fresh && (file.Y == "M" || file.Y == "D")));
-            view.canHunk = valid && !past && (work ? file.Y : file.X) == "M" &&
+            view.canRestore = String.IsNullOrEmpty(req.source) && before != "" && (past || (work && !fresh && (file.Y == "M" || file.Y == "D")));
+            view.canHunk = !filtered && valid && !past && (work ? file.Y : file.X) == "M" &&
                 (index || view.canRestore) && view.text.Contains("\n@@ -") && !view.text.Contains("\nold mode ") &&
                 !view.text.Contains(" 160000\n") && !view.text.Contains(" 120000\n") && !view.text.Contains("\ndiff --git ");
+            // 忽略区块头的行号，保留上下文与真实增删内容。同一摘要多次命中时执行端会拒绝。
+            if (view.canHunk)
+            {
+                view.blockKeys = view.text.Split(new[] { "\n@@ -" }, StringSplitOptions.None).Skip(1)
+                    .Select(section => Git.Digest(section.Substring(section.IndexOf('\n') + 1).TrimEnd('\n'))).ToArray();
+            }
+            view.canLines = view.canHunk || (!filtered && valid && (fresh && file.X == "?" || index && file.X == "A") &&
+                view.text.Contains("\nnew file mode 100") && view.text.Contains("\n@@ -0,0 +") && before != "missing" &&
+                !view.text.Contains("\ndiff --git ") && !view.text.Contains("\n+version https://git-lfs.github.com/spec/v1"));
             return view;
         }
 
@@ -94,9 +121,39 @@ namespace DiffPine
             return preview;
         }
 
+        private sealed class AddedLines
+        {
+            public string text { get; set; }
+            public bool empty { get; set; }
+        }
+
+        // 新文件没有旧版本，按选中的新增行建立索引对象，不将临时内容写入工作区。
+        private void ApplyAddedLines(Request req, Preview preview)
+        {
+            Local(req.path, true);
+            bool reverse = req.kind == "index";
+            var data = Engine.Codec().Deserialize<AddedLines>(Engine.Run(new {
+                parser = "addedLines", text = preview.text, keys = req.paths, reverse
+            }));
+            var mode = preview.text.Contains("\nnew file mode 100755\n") ? "100755" : "100644";
+            string[] args;
+            if (data.empty && reverse) { args = new[] { "update-index", "--force-remove", "--", req.path }; }
+            else
+            {
+                var write = new List<string> { "hash-object", "-w", "--stdin" };
+                if (!reverse) { write.Add("--path=" + req.path); }
+                string id = Oid(git.Exec(write, Git.Strict.GetBytes(data.text), write: true).Require().Text.Trim());
+                args = new[] { "update-index", "--add", "--cacheinfo", mode, id, req.path };
+            }
+            Verify(req, true);
+            ChangeIndex(req, new[] { Find(req) }, () => git.Write(args));
+        }
+
         private void ApplyHunk(Request req, bool discard)
         {
             Preview preview = CheckedPreview(req);
+            if (!discard && req.action == "lines" && preview.canLines && !preview.canHunk)
+            { ApplyAddedLines(req, preview); return; }
             if (!preview.canHunk || (discard && req.kind != "work"))
             { throw new InvalidOperationException("仅支持普通 UTF-8 文本修改的区块操作。"); }
             string patch = req.action == "lines"

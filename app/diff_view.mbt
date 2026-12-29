@@ -51,7 +51,7 @@ fn diff_row(
   } else {
     "<span class='sign'>\{h(row.sign)}</span>"
   }
-  "<div class='code-line \{style}\{if on {" picked"} else {""}}'>\{before}\{after}\{sign}<code><span class='fragment'>\{code}</span></code></div>"
+  "<div data-line-key='\{h(key)}' class='code-line \{style}\{if on {" picked"} else {""}}'>\{before}\{after}\{sign}<code><span class='fragment'>\{code}</span></code></div>"
 }
 
 ///|
@@ -136,7 +136,21 @@ fn render_patch(
       "<div class='notice'>\{icon("alert")}<span>\{h(preview.notice)}</span></div>",
     )
   }
-  if patch.binary {
+  if !browsing && region == "diff-scroll" && inspector.picture != "" {
+    out.write_string(inspector.picture)
+  } else if !browsing && region == "diff-scroll" && preview.paged {
+    out.write_string(
+      "<div class='dp-enlarge'>" +
+      button(
+        "page-view",
+        "doc",
+        "分段阅读",
+        "按原始差异逐段查看",
+        cls="primary",
+      ) +
+      "</div>",
+    )
+  } else if patch.binary {
     out.write_string(
       empty(
         "file",
@@ -182,7 +196,7 @@ fn render_patch(
           ),
         )
       }
-      if !browsing {
+      if !browsing && nav.space == "" {
         out.write_string("<div class='tools end'>")
         if seen {
           out.write_string("<span class='block-mark active'>已阅</span>")
@@ -204,7 +218,7 @@ fn render_patch(
         part.lines,
         pretty,
         split,
-        !browsing && preview.canHunk && !read_only(),
+        !browsing && preview.canLines && !read_only(),
       )
     }
     if shown == 0 {
@@ -247,6 +261,20 @@ fn revision_banner(out : StringBuilder) -> Unit {
       short_id(item.id),
       "复制完整提交编号",
       cls="hash",
+    ),
+  )
+  out.write_string(
+    button(
+      "revision-tools",
+      "more",
+      if merge {
+        "选择父提交"
+      } else {
+        "提交操作"
+      },
+      "提交详情、比较、拣选与修订",
+      data=item.id,
+      cls="outlined",
     ),
   )
   if app.body != "" {
@@ -353,18 +381,22 @@ fn diff_controls(out : StringBuilder, file : Change) -> Unit {
     }
     out.write_string("<span class='diff-kind'>\{title}</span>")
   }
-  if !app.loading {
+  if !app.loading &&
+    !app.preview.paged &&
+    !app.patch.binary &&
+    inspector.picture == "" {
     out.write_string(
       "<span class='counts'><span>+\{app.patch.plus}</span><span>−\{app.patch.minus}</span></span>",
     )
-    if app.preview.canHunk && chosen_lines.is_empty() && !read_only() {
+    if app.preview.canLines && chosen_lines.is_empty() && !read_only() {
       out.write_string(
         "<span class='diff-kind'>点击行首 + / − 选行</span>",
       )
     }
   }
   out.write_string("<div class='tools end'>")
-  if !app.loading && !review.ids.is_empty() {
+  out.write_string(space_control())
+  if !app.loading && !review.ids.is_empty() && nav.space == "" {
     let marks = known_blocks()
     let done = review.ids.filter(k => marks.contains(k)).length()
     out.write_string(
@@ -443,6 +475,7 @@ fn render_review() -> Unit {
         return
       }
       diff_controls(out, file)
+      match_bar(out)
       if app.loading {
         out.write_string("<div class='loading'>正在读取差异…</div>")
       } else {

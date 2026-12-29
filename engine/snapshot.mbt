@@ -40,6 +40,23 @@ fn pick_lines(raw : String, keys : Json, reverse : Bool) -> String raise {
 fn parse_input(input : Json) -> String raise {
   match input {
     {
+      "parser": "addedLines",
+      "text": String(raw),
+      "keys": keys,
+      "reverse": direction,
+      ..
+    } => {
+      guard @gitcore.added_content(
+          raw,
+          @json.from_json(keys),
+          @json.from_json(direction),
+        )
+        is Some(content) else {
+        raise Rejected("新增文件的选中行已变化，请重新预览。")
+      }
+      Json(content).stringify()
+    }
+    {
       "parser": "pointBlock",
       "patch": String(patch),
       "saved": String(saved),

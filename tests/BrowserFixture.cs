@@ -57,6 +57,76 @@ namespace DiffPine
             replies["syncPreview|" + direction + "|origin|" + branch] = plan;
         }
 
+        // 新工具也只回放临时仓库的响应，禁止把页面提供的参数交给系统。
+        private static void Workbench()
+        {
+            const string folder = "web/src/views/orders";
+            Record("log", folder, "folder");
+            Record("blame", folder + "/index.vue", "work");
+            Record("historyRefs");
+            var pairs = new List<string[]> {
+                new[] { "main", "origin/main" }, new[] { "origin/main", "main" },
+                new[] { "HEAD~1", "HEAD" }, new[] { "HEAD", "HEAD~1" }
+            };
+            foreach (var kind in new[] { "all", "reflog", "branch" })
+            {
+                var graph = new Request { action = "graph", repo = snap.root, token = snap.token, kind = kind, target = "HEAD" };
+                var result = (Dictionary<string,object>)repo.Dispatch(graph);
+                var fields = ((string)result["raw"]).Split(Git.Zero);
+                for (int i = 0; i + 4 < fields.Length; i += 5)
+                {
+                    Record("revisionInfo", "", "", fields[i]);
+                    Revision(fields[i]);
+                    if (kind == "all")
+                    {
+                        foreach (string parent in fields[i + 1].Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries))
+                        { pairs.Add(new[] { parent, fields[i] }); }
+                    }
+                }
+                replies["graph||" + kind + "|"] = result;
+            }
+            foreach (var pair in pairs)
+            {
+                var query = new Request { action = "compare", source = pair[0], target = pair[1], repo = snap.root, token = snap.token };
+                var result = (Dictionary<string,object>)repo.Dispatch(query);
+                replies["compare|" + pair[0] + "|" + pair[1]] = result;
+                var pieces = ((string)result["raw"]).Split(Git.Zero);
+                for (int p = 0; p + 1 < pieces.Length; p += 2)
+                {
+                    query.action = "diff";
+                    query.path = pieces[p+1]; query.kind = "history";
+                    query.source = (string)result["base"]; query.oid = (string)result["target"];
+                    replies["diff|" + query.path + "|history|" + query.oid + "|" + query.source] = repo.Dispatch(query);
+                }
+            }
+            if (snap.Files.ContainsKey("docs/像素.png"))
+            {
+                Record("pictures", "docs/像素.png", "work");
+                Record("scanDiff","docs/分页.txt","work");
+                var query = new Request { action = "pageDiff", path = "docs/分页.txt", kind = "work", repo = snap.root, token = snap.token };
+                for (int i = 0; i < 3; i++)
+                {
+                    var page = repo.Dispatch(query);
+                    replies["pageDiff|" + query.skip] = page;
+                    query.skip = (int)page.GetType().GetProperty("next").GetValue(page, null);
+                }
+            }
+            replies["toolInfo|||"] = new { path = "" };
+            replies["backupDiff|||"] = Record("diff","docs/使用说明.md","work");
+            var trees = Engine.Codec().Serialize(Record("trees")).Replace(repo.Root.Replace('\\','/'), "C:/Examples/分支同步试用");
+            string side = Path.Combine(Directory.GetParent(repo.Root).FullName, "side");
+            if (snap.Files.ContainsKey("docs/像素.png") && File.Exists(Path.Combine(side, ".git")))
+            {
+                var other = Repository.Overview(side);
+                if (other.branch != "docs/order-review") { throw new Exception("临时工作树分支错误。"); }
+                other.name = "订单文档";
+                other.root = @"C:\Examples\订单文档";
+                replies["overview|side"] = other;
+                trees = trees.Replace(side.Replace('\\','/'), other.root.Replace('\\','/'));
+            }
+            replies["trees|||"] = Engine.Codec().DeserializeObject(trees);
+        }
+
         public static void Main(string[] args)
         {
             Environment.SetEnvironmentVariable("GIT_ALLOW_PROTOCOL", "file");
@@ -81,6 +151,7 @@ namespace DiffPine
             // 以演练仓库的索引为旧版本，复用真实差异来回放比较窗口，不创建本机记录。
             if (syncing)
             {
+                Workbench();
                 const string order = "web/src/views/orders/index.vue";
                 replies["pointList|||"] = new { bytes = 8192, items = new[] { new {
                     id = "sample", name = "订单页调整前", branch = snap.branch, count = 8, bytes = 8192,
@@ -119,6 +190,7 @@ namespace DiffPine
             replies["ready|||"] = new { initial = snap.root, git = "test-fixture" };
             replies["open|||"] = snap;
             replies["refresh|||"] = snap;
+            replies["overview|||"] = snap;
             var json = new JavaScriptSerializer { MaxJsonLength = 32000000 };
             File.WriteAllText(target, "window.testReplies = " + json.Serialize(replies) + ";\n", Git.Utf8);
             Console.WriteLine("Recorded {0} read-only fixture responses", replies.Count);

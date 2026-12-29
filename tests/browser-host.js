@@ -13,12 +13,15 @@
     postMessage(raw) {
       const req = JSON.parse(raw);
       if (req.id === 0 && req.action === 'editorState') { return; }
-      const file = ['diff','log','conflict'].includes(req.action) ? req.path || '' : '';
-      const kind = req.action === 'diff' ? req.kind : '';
-      const revision = req.action === 'changed' || kind === 'history' ? req.oid : '';
-      const key = req.action === 'syncPreview'
-        ? [req.action, req.kind, req.remote, req.target].join('|')
-        : [req.action, file, kind, revision].join('|');
+      const file = ['diff','log','conflict','blame','pictures','scanDiff'].includes(req.action) ? req.path || '' : '';
+      const kind = ['diff','blame','pictures','graph','scanDiff'].includes(req.action) || req.kind === 'folder' ? req.kind : '';
+      const revision = ['changed','revisionInfo'].includes(req.action) || kind === 'history' ? req.oid : '';
+      let key = [req.action, file, kind, revision].join('|');
+      if (req.action === 'syncPreview') { key = [req.action, req.kind, req.remote, req.target].join('|'); }
+      if (req.action === 'compare') { key = [req.action,req.source,req.target].join('|'); }
+      if (req.action === 'diff' && req.source) { key += '|' + req.source; }
+      if (req.action === 'pageDiff') { key = req.action + '|' + req.skip; }
+      if (req.action === 'overview' && req.path.replaceAll('\\','/') === 'C:/Examples/订单文档') { key = 'overview|side'; }
       const ok = Object.hasOwn(replies, key);
       const data = ok ? replies[key] : '浏览器回归页只开放已录制的只读操作。';
       queueMicrotask(() => channel.dispatchEvent(new MessageEvent('message', {

@@ -201,6 +201,20 @@ fn plan_dialog(plan : SyncPlan) -> Unit {
   } else {
     button("sync-back", "", "修改目标", "", cls="outlined")
   }
+  if !push &&
+    plan.tip != "" &&
+    plan.outgoing > 0 &&
+    plan.incoming > 0 &&
+    !read_only() {
+    footer += button(
+      "history-rebase",
+      "branch",
+      "预览变基",
+      "改用变基将本地提交重放到目标上",
+      data=plan.tip,
+      cls="outlined",
+    )
+  }
   if plan.ticket == "" {
     footer += button("dismiss", "", "完成", "", cls="primary")
   } else {

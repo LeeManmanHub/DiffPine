@@ -28,6 +28,15 @@ fn tree_menu(data : String) -> Unit {
       return
     }
     if !is_past() && !read_only() {
+      out.write_string(
+        button(
+          "batch-folder",
+          "box",
+          "加入提交计划",
+          "仅分配当前列表中的文件",
+          data=path,
+        ),
+      )
       if !is_index() && files.any(f => f.pending()) {
         out.write_string(
           button(
@@ -44,6 +53,29 @@ fn tree_menu(data : String) -> Unit {
           button("folder-unstage", "minus", "取消目录暂存", "", data=path),
         )
       }
+    }
+    if !is_past() {
+      out.write_string(
+        button(
+          "folder-history",
+          "history",
+          "查看目录历史",
+          "按完整目录筛选提交",
+          data=path,
+        ),
+      )
+    }
+    if app.tab == "work" && !read_only() && files.any(can_discard) {
+      out.write_string(
+        button(
+          "folder-discard",
+          "undo",
+          "丢弃目录内未暂存改动",
+          "仅处理列表中的已跟踪修改和删除",
+          data=path,
+          cls="danger-text",
+        ),
+      )
     }
     let label = if files.all(f => app.seen.contains(f.path)) {
       "标为未阅"
@@ -75,6 +107,15 @@ fn tree_menu(data : String) -> Unit {
         }
         out.write_string(button("menu-stage", "plus", label, "", data=path))
       }
+      out.write_string(
+        button(
+          "batch-file",
+          "box",
+          "加入提交计划",
+          "使用提交预览中的版本",
+          data=path,
+        ),
+      )
       if file.staged() {
         out.write_string(
           button("menu-unstage", "minus", "取消暂存", "", data=path),
@@ -105,6 +146,16 @@ fn tree_menu(data : String) -> Unit {
           "",
           data=path,
         ),
+      )
+    }
+    if !file.conflict() {
+      if is_past() || (file.x != "?" && file.x != "A") {
+        out.write_string(
+          button("menu-blame", "list", "逐行追溯", "Git Blame", data=path),
+        )
+      }
+      out.write_string(
+        button("menu-external", "split", "外部工具对比", "", data=path),
       )
     }
     if !is_past() {
@@ -168,6 +219,8 @@ fn file_command(key : String, path : String) -> Unit {
         store_blocks()
         finish_marks()
       }
+    "menu-blame" | "menu-external" =>
+      start_inspection(file_versions(path, kind), key[5:].to_owned())
     "menu-restore" => restore_file(file, kind)
     "menu-reveal" =>
       signal(
@@ -175,11 +228,7 @@ fn file_command(key : String, path : String) -> Unit {
         { "path": Json(path), "kind": Json(kind), "oid": Json(app.selected) },
         "",
       )
-    "menu-history" => {
-      app.log_path = path
-      app.query = ""
-      switch_tab("history")
-    }
+    "menu-history" => show_path_history(path, false)
     _ => ()
   }
 }
@@ -225,7 +274,8 @@ fn folder_command(key : String, path : String) -> Unit {
 ///|
 /// 区块的标记与暂存只处理右键所在区块，不对整份文件执行操作。@author liy
 fn block_menu(index : Int32) -> Unit {
-  guard review.ids.get(index) is Some(id) &&
+  guard nav.space == "" &&
+    review.ids.get(index) is Some(id) &&
     !app.loading &&
     reader.files.is_empty() else {
     return
@@ -250,6 +300,9 @@ fn block_menu(index : Int32) -> Unit {
     ),
   )
   if app.preview.canHunk && !read_only() && !is_past() {
+    out.write_string(
+      button("batch-block", "box", "此块加入提交计划", "", data~),
+    )
     let staged = app.kind == "index"
     out.write_string(
       button(

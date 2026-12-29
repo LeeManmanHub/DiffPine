@@ -2,6 +2,9 @@
 /// 导航和异步加载。仓库、提交、文件请求分别使用序号，晚到的响应不能覆盖新选择。@author liy
 fn busy(state : Bool) -> Unit {
   app.busy = state
+  if !state {
+    retry_watch()
+  }
   effect("busy", if state { "1" } else { "" })
 }
 
@@ -28,6 +31,7 @@ fn current_payload(idx~ : Int32 = -1) -> Json {
     "oid": Json(app.selected),
     "version": Json(app.preview.version),
     "context": Json(app.context),
+    "space": Json(nav.space),
     "hunk": Json(idx),
   }
 }
@@ -41,6 +45,7 @@ fn fetch_diff(reset~ : Bool = true) -> Unit {
   app.serial += 1
   let serial = app.serial
   app.preview = blank_preview()
+  inspector.picture = ""
   app.patch = parse_patch("")
   if reset {
     effect("reset", "diff-scroll")
@@ -63,8 +68,17 @@ fn fetch_diff(reset~ : Bool = true) -> Unit {
       app.loading = false
       app.preview = data
       app.patch = parse_patch(data.text)
+      if picture_file(app.focus) && app.patch.hunks.is_empty() {
+        read_pictures(file_versions(app.focus, app.kind), fn(html) {
+          if app.serial == serial && html != "" {
+            inspector.picture = html
+            render_review()
+          }
+        })
+      }
       review.ids = block_ids(app.patch)
       render_review()
+      reveal_match()
     },
     fail=fn(msg) {
       if app.serial != serial {
@@ -103,6 +117,9 @@ fn pick_file(
     }
   }
   let previous = app.kind
+  let restored = nav.returning is Some(saved) &&
+    saved.path == path &&
+    saved.kind == "index"
   app.kind = match active_file() {
     Some(file) =>
       if is_past() {
@@ -113,6 +130,7 @@ fn pick_file(
         "index"
       } else if file.partial() &&
         (
+          restored ||
           (!changed && previous == "index") ||
           (
             changed &&
@@ -209,6 +227,10 @@ fn direction(step : Int32, unseen : Bool) -> Unit {
 
 ///|
 fn toggle_seen() -> Unit {
+  if nav.space != "" || (app.preview.version == "" && app.preview.notice != "") {
+    toast("请切回完整的原始差异再标记已阅")
+    return
+  }
   if !reader.files.is_empty() || app.focus == "" || app.loading {
     return
   }
@@ -255,7 +277,10 @@ fn clear_filter() -> Unit {
 fn choose_commit(id : String, preserve~ : Bool = false) -> Unit {
   app.serial += 1
   end_reader()
-  let prior = if preserve {
+  clear_matches()
+  let prior = if nav.returning is Some(saved) && saved.oid == id {
+    saved.path
+  } else if preserve {
     app.focus
   } else if app.log_path == "" && review.cursor.oid == id {
     review.cursor.path
@@ -263,6 +288,9 @@ fn choose_commit(id : String, preserve~ : Bool = false) -> Unit {
     app.log_path
   }
   app.selected = id
+  if nav.returning is Some(view) && view.oid != id {
+    nav.returning = None
+  }
   app.changes = []
   app.focus = ""
   app.body = ""
@@ -289,8 +317,10 @@ fn choose_commit(id : String, preserve~ : Bool = false) -> Unit {
       app.history_loading = false
       app.changes = parse_changes(data.raw)
       app.body = data.body
+      restore_view()
       update_seen()
-      choose_visible(prior, force=true, reveal=true)
+      choose_visible(prior, force=true, reveal=nav.returning is None)
+      restore_tree_scroll()
       render_footer()
     },
     fail=fn(msg) {
@@ -333,6 +363,7 @@ fn fetch_log(more~ : Bool = false, preserve~ : Bool = false) -> Unit {
     "skip": Json(app.commits.length()),
     "query": Json(app.query),
     "path": Json(app.log_path),
+    "kind": Json(if nav.folder { "folder" } else { "file" }),
   }
   request(
     "log",
@@ -349,7 +380,10 @@ fn fetch_log(more~ : Bool = false, preserve~ : Bool = false) -> Unit {
         render_history()
         return
       }
-      let id = if preserve && entries.any(rev => rev.id == former) {
+      let id = if nav.returning is Some(view) &&
+        entries.any(rev => rev.id == view.oid) {
+        view.oid
+      } else if preserve && entries.any(rev => rev.id == former) {
         former
       } else if !preserve &&
         review.cursor.tab == "history" &&
@@ -378,9 +412,18 @@ fn fetch_log(more~ : Bool = false, preserve~ : Bool = false) -> Unit {
 }
 
 ///|
-fn switch_tab(tab : String) -> Unit {
+fn switch_tab(tab : String, remember~ : Bool = false) -> Unit {
   if app.repo.root == "" {
     return
+  }
+  clear_matches()
+  if remember && tab != app.tab {
+    save_view()
+  }
+  nav.returning = if remember && tab != app.tab {
+    nav.pages.get(tab)
+  } else {
+    None
   }
   end_reader()
   let previous = app.focus
@@ -398,16 +441,21 @@ fn switch_tab(tab : String) -> Unit {
   clear_filter()
   effect("reset", "file-scroll")
   if is_past() {
-    fetch_log()
+    if !resume_log() {
+      fetch_log()
+    }
   } else {
     app.selected = ""
+    restore_view()
     update_seen()
     rerender()
-    choose_visible(
-      app.selections.get_or_default(tab, previous),
-      force=true,
-      reveal=true,
-    )
+    let preferred = if nav.returning is Some(view) {
+      view.path
+    } else {
+      app.selections.get_or_default(tab, previous)
+    }
+    choose_visible(preferred, force=true, reveal=nav.returning is None)
+    restore_tree_scroll()
   }
 }
 
@@ -448,11 +496,13 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
   app.epoch += 1
   app.serial += 1
   let changed = app.repo.branch != snap.branch || app.repo.root != snap.root
+  let same_head = app.repo.head == snap.head
   if changed ||
     app.repo.mergeHead != snap.mergeHead ||
     app.repo.operation != snap.operation {
     draft_batch.created.clear()
   }
+  clear_matches()
   app.repo = snap
   app.files = parse_status(snap.raw)
   let old_group = work.artifacts
@@ -469,11 +519,16 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
     app.reviewed = read_saved(branch_key("reviewed", snap), {})
     app.draft = load(branch_key("draft", snap))
     app.selections.clear()
+    nav.pages.clear()
+    nav.folder = false
+    nav.changed = false
+    nav.space = ""
     remember(snap.root)
     app.log_path = ""
     app.query = ""
     app.focus = ""
     init_review()
+    init_batches()
     switch_tab(
       if review.cursor.tab == "history" && !merging() && snap.head != "" {
         "history"
@@ -490,6 +545,7 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
     save(branch_key("draft", snap), "")
   }
   if reason == "commit" ||
+    reason == "batch-commit" ||
     reason == "resolve" ||
     reason == "finishMerge" ||
     reason == "abortMerge" ||
@@ -500,7 +556,15 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
     return
   }
   if is_past() {
-    fetch_log(preserve=reason == "refresh")
+    if same_head &&
+      reason == "refresh" &&
+      app.selected != "" &&
+      !app.log_loading &&
+      app.commits.length() > 80 {
+      choose_commit(app.selected, preserve=true)
+    } else {
+      fetch_log(preserve=reason == "refresh")
+    }
   } else {
     update_seen()
     render_header()
@@ -511,7 +575,7 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
 }
 
 ///|
-fn open_repo(path : String) -> Unit {
+fn open_repo(path : String, then~ : String = "") -> Unit {
   if path.trim().is_empty() {
     report("请先选择或填写项目路径")
     return
@@ -523,9 +587,21 @@ fn open_repo(path : String) -> Unit {
     fn(snap : Snapshot) {
       busy(false)
       close_dialog()
+      refs.committed = ""
+      refs.mode = ""
       accept(snap, "open")
       if merging() {
         merge_queue()
+      } else if then == "review" && app.tab != "work" {
+        switch_tab("work")
+      } else if then == "push" || then == "pull" {
+        if read_only() {
+          report(
+            "当前仓库处于只读状态，请先处理进行中的操作。",
+          )
+        } else {
+          load_refs(then)
+        }
       }
     },
     fail=fn(msg) {
@@ -541,6 +617,11 @@ fn refresh(automatic~ : Bool = false) -> Unit {
     return
   }
   let epoch = app.epoch
+  if automatic && nav.refreshing {
+    nav.changed = true
+    return
+  }
+  nav.refreshing = true
   if !automatic {
     busy(true)
   }
@@ -548,10 +629,14 @@ fn refresh(automatic~ : Bool = false) -> Unit {
     "refresh",
     {},
     fn(snap : Snapshot) {
+      nav.refreshing = false
+      retry_watch()
       if !automatic {
         busy(false)
       }
-      if epoch != app.epoch {
+      if epoch != app.epoch || (automatic && (app.busy || app.dialog != "")) {
+        nav.changed = true
+        retry_watch()
         return
       }
       if !automatic || snap.token != app.repo.token {
@@ -562,6 +647,8 @@ fn refresh(automatic~ : Bool = false) -> Unit {
       }
     },
     fail=fn(msg) {
+      nav.refreshing = false
+      retry_watch()
       if !automatic {
         busy(false)
       }

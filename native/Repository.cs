@@ -28,7 +28,7 @@ namespace DiffPine
     internal sealed class Snapshot
     {
         public string root, name, branch, tracking, head, state, raw, token;
-        public string operation = "", mergeHead = "", mergeMessage = "";
+        public string operation = "", mergeHead = "", mergeMessage = "", author = "";
         public Dictionary<string, string> stamps = new Dictionary<string, string>(StringComparer.Ordinal);
         public Dictionary<string, string> indexStamps = new Dictionary<string, string>(StringComparer.Ordinal);
         internal readonly Dictionary<string, Entry> Files = new Dictionary<string, Entry>(StringComparer.Ordinal);
@@ -134,6 +134,14 @@ namespace DiffPine
         internal Snapshot Refresh()
         {
             var snap = new Snapshot { root = Root, name = new DirectoryInfo(Root).Name, head = Head(), state = Operation() };
+            // 不把身份末尾随时间变化的时间戳纳入快照。提交前重新读取并与确认时的身份核对。
+            var identity = git.Exec(new[] { "var", "GIT_AUTHOR_IDENT" });
+            if (identity.Code == 0)
+            {
+                string label = identity.Text.Trim();
+                int end = label.LastIndexOf('>');
+                if (end >= 0) { snap.author = label.Substring(0, end + 1); }
+            }
             string status = git.Read("status", "--porcelain=v1", "-z", "--branch", "--untracked-files=all", "--renames", "--ignore-submodules=none");
             var parsed = Engine.Codec().Deserialize<ParsedStatus>(Engine.Run(new { parser = "status", text = status }));
             snap.branch = parsed.branch;
@@ -160,7 +168,7 @@ namespace DiffPine
             }
             // 进行中的操作及冲突各阶段也参与快照校验。外部重新合并后旧窗口不能继续写入。
             string merging = ReadOperation(snap);
-            snap.token = Git.Digest(merging + "\0" + snap.head + "\0" + status + "\0" + delta + "\0" + snap.state + "\0" + String.Join(",", snap.stamps.Values));
+            snap.token = Git.Digest(snap.author + "\0" + merging + "\0" + snap.head + "\0" + status + "\0" + delta + "\0" + snap.state + "\0" + String.Join(",", snap.stamps.Values));
             current = snap;
             return snap;
         }
@@ -187,26 +195,30 @@ namespace DiffPine
         }
 
         // 合并提交统一比较第一个父版本，根提交与空树比较。
-        private List<string> TreeArgs(string oid)
+        private List<string> TreeArgs(string oid, string source = null)
         {
             var args = new List<string> { "diff-tree", "--root", "-r", "--no-commit-id", "--find-renames", "--no-ext-diff", "--no-textconv" };
-            string[] parents = Parents(oid);
-            if (parents.Length > 0) { args.Add(parents[0]); }
+            if (!String.IsNullOrEmpty(source)) { args.Add(Oid(source)); }
+            else
+            {
+                string[] parents = Parents(oid);
+                if (parents.Length > 0) { args.Add(parents[0]); }
+            }
             args.Add(oid);
             return args;
         }
 
-        private object Changed(string oid)
+        private object Changed(string oid, string source = null)
         {
-            var args = TreeArgs(oid);
+            var args = TreeArgs(oid, source);
             args.InsertRange(1, new[] { "--name-status", "-z" });
             string raw = git.Read(args.ToArray());
             var map = new Dictionary<string, Entry>(StringComparer.Ordinal);
             var entries = Engine.Codec().Deserialize<Entry[]>(Engine.Run(new { parser = "changes", text = raw }));
             foreach (var entry in entries) { map[entry.Path] = entry; }
             if (history.Count >= 12) { history.Clear(); }
-            history[oid] = map;
-            return new { raw, body = git.Read("show", "--no-patch", "--no-notes", "--format=%b", oid).Trim() };
+            history[HistoryKey(oid, source)] = map;
+            return new { raw, body = !String.IsNullOrEmpty(source) ? "" : git.Read("show", "--no-patch", "--no-notes", "--format=%b", oid).Trim() };
         }
 
         // 定位选中的文件，不执行目标。已删除文件定位到最近仍存在的上级目录。
@@ -220,13 +232,20 @@ namespace DiffPine
             return Git.Arg(full);
         }
 
+        // 任意版本比较和单次提交的缓存分开，避免右端相同而基线不同时取错路径。
+        private static string HistoryKey(string id, string source)
+        {
+            return String.IsNullOrEmpty(source) ? Oid(id) : Oid(source) + "/" + Oid(id);
+        }
+
         private Entry Find(Request req)
         {
             var files = current.Files;
             if (req.kind == "history")
             {
-                if (!history.ContainsKey(Oid(req.oid))) { Changed(req.oid); }
-                files = history[req.oid];
+                string key = HistoryKey(req.oid, req.source);
+                if (!history.ContainsKey(key)) { Changed(req.oid, req.source); }
+                files = history[key];
             }
             Entry file;
             if (String.IsNullOrEmpty(req.path) || !files.TryGetValue(req.path, out file))

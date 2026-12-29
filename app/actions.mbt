@@ -134,6 +134,7 @@ fn submit(push~ : Bool = false) -> Unit {
   out.write_string(
     "<p>只将勾选内容提交到本地分支 <b>\{h(app.repo.branch)}</b>。\{if push {"提交成功后预览推送，确认后才会发送到远端。"} else {"不会自动推送。"}}</p><pre class='target'>\{h(message)}</pre>",
   )
+  out.write_string(commit_notes(paths))
   // 分开提示已排除的暂存文件和未勾选的普通新文件，避免遗漏。
   let left = staged_files().filter(f => !included(f))
   if !left.is_empty() {

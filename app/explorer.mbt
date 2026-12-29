@@ -62,6 +62,12 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
   out.write_string(
     "<button class='file-name'\{entry} \{action("select",path)}>\{file_icon(path)}<span class='truncate'>\{h(label)}</span>",
   )
+  let plans = if is_past() { "" } else { batch_names(file.path) }
+  if plans != "" {
+    out.write_string(
+      "<span class='in-plan' title='提交计划 · \{h(plans)}'>\{icon("box")}</span>",
+    )
+  }
   if file.partial() && !is_past() {
     out.write_string("<span class='partial'>部分暂存</span>")
   } else if file.staged() && !is_past() && !is_index() {
@@ -103,14 +109,14 @@ fn show_folder(out : StringBuilder, first : Folder, level : Int32) -> Unit {
   let attr = action("fold", dir.path)
   let name = h(dir.path)
   out.write_string(
-    "<div class='row directory' data-first='\{h(first.path)}' style='--level:\{level}' title='\{name} · \{dir.seen}/\{dir.count} 已审阅'>",
+    "<div class='row directory' data-first='\{h(first.path)}' style='--level:\{level}' title='\{name} · \{dir.seen}/\{dir.count} 已审阅\n\{folder_summary(dir)}'>",
   )
   out.write_string(
     "<button class='space' \{attr} aria-expanded='\{!collapsed}' aria-label='展开或折叠 \{name}'>\{icon(chevron)}</button>",
   )
   out.write_string(checkbox(dir.check(), dir.path, true))
   out.write_string(
-    "<button class='file-name' \{action("read-dir",dir.path)} aria-label='连续查看 \{name}'><span class='dir-icon'>\{icon(glyph)}</span><span class='truncate'>\{h(label)}</span><small class='folder-progress\{active(dir.seen == dir.count)}'>\{dir.seen}/\{dir.count}</small></button></div>",
+    "<button class='file-name' \{action("read-dir",dir.path)} aria-label='连续查看 \{name}'><span class='dir-icon'>\{icon(glyph)}</span><span class='truncate'>\{h(label)}</span>\{if collapsed {folder_numbers(dir)} else {""}}<small class='folder-progress\{active(dir.seen == dir.count)}'>\{dir.seen}/\{dir.count}</small></button></div>",
   )
   if !collapsed {
     show_children(out, dir, level + 1)
@@ -171,6 +177,15 @@ fn render_tree() -> Unit {
       "doc",
       "",
       "连续预览当前列表",
+      off=files.is_empty(),
+    ),
+  )
+  out.write_string(
+    button(
+      "find-code",
+      "search",
+      "",
+      "搜索改动内容  \{shortcut("find-code")}",
       off=files.is_empty(),
     ),
   )
@@ -273,6 +288,10 @@ fn render_history() -> Unit {
     "<div class='section-title'><b>提交记录</b><span class='qty'>\{app.commits.length()}\{if app.more { "+" } else { "" }}</span><div class='tools end'>",
   )
   out.write_string(
+    button("graph", "branch", "", "分支图与引用日志") +
+    button("compare-form", "split", "", "比较任意两个版本"),
+  )
+  out.write_string(
     button(
       "clear-log",
       "reset",
@@ -282,11 +301,11 @@ fn render_history() -> Unit {
     ),
   )
   out.write_string(
-    "</div></div><div class='finder log-search'><label>\{icon("search")}<input type='search' id='log-input' value='\{h(app.query)}' placeholder='说明、哈希或 @作者' title='按回车搜索' spellcheck='false'></label>\{button("search-log","arrow","","搜索提交")}</div>",
+    "</div></div><div class='finder log-search'><label>\{icon("search")}<input type='search' id='log-input' value='\{h(app.query)}' placeholder='说明、哈希、@作者、代码:关键词' title='按回车搜索，代码:关键词 只查实际增删行' spellcheck='false'></label>\{button("search-log","arrow","","搜索提交")}</div>",
   )
   if app.log_path != "" {
     out.write_string(
-      "<button class='log-chip' data-action='all-history' title='取消文件筛选 · \{h(app.log_path)}'>\{icon("file")}<span class='truncate'>\{h(filename(app.log_path))}</span>\{icon("close")}</button>",
+      "<button class='log-chip' data-action='all-history' title='取消文件筛选 · \{h(app.log_path)}'>\{icon(if nav.folder {"folder"} else {"file"})}<span class='truncate'>\{h(if nav.folder {app.log_path} else {filename(app.log_path)})}</span>\{icon("close")}</button>",
     )
   }
   out.write_string(

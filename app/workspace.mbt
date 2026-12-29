@@ -54,7 +54,7 @@ fn show_shelves() -> Unit {
           ),
         )
         rows.write_string(
-          "<div class='v5-row'><label><input type='checkbox' id='shelf-new'\{disabled(untracked==0)}> 同时收起未跟踪文件</label>\{button("shelf-save","box","临时保存","",cls="primary")}</div>",
+          "<div class='dp-options'><label><input type='checkbox' id='shelf-selected'\{disabled(selected_files().is_empty())}>仅收起已勾选文件（\{selected_files().length()}）</label></div><div class='v5-row'><label><input type='checkbox' id='shelf-new'\{disabled(untracked==0)}> 同时收起未跟踪文件</label>\{button("shelf-save","box","临时保存","",cls="primary")}</div>",
         )
       } else if app.repo.head == "" {
         rows.write_string("<p>首次提交后可以临时保存。</p>")
@@ -94,7 +94,10 @@ fn shelf_paths(files : Array[Change]) -> String {
 ///|
 fn save_shelf() -> Unit {
   let include_new = checked("shelf-new")
-  let files = app.files.filter(f => include_new || f.y != "?")
+  let scoped = checked("shelf-selected")
+  let files = (if scoped { selected_files() } else { app.files }).filter(f => {
+    include_new || f.y != "?"
+  })
   if files.is_empty() {
     report("没有已跟踪改动，请勾选同时收起未跟踪文件。")
     return
@@ -108,7 +111,12 @@ fn save_shelf() -> Unit {
     fn() {
       repo_write(
         "shelfSave",
-        { "track": Json(include_new), "message": Json(msg) },
+        {
+          "track": Json(include_new),
+          "message": Json(msg),
+          "kind": Json(if scoped { "selected" } else { "all" }),
+          "paths": Json(files.map(f => f.path)),
+        },
         "临时保存",
         "正在保存并收起改动…",
       )
@@ -127,9 +135,11 @@ fn inspect_shelf(id : String) -> Unit {
       busy(false)
       let files = parse_changes(result.raw)
       let staged = parse_changes(result.staged)
-      let blocked = !app.files.is_empty() || read_only()
+      let blocked = read_only()
       let note = if blocked {
-        "当前工作区有改动或正在执行其他操作。请先提交或临时保存。"
+        "正在执行其他操作，请先完成当前操作。"
+      } else if !app.files.is_empty() {
+        "工作区另有修改，仅允许起始提交相同且路径互不重叠的恢复。保留原记录。"
       } else {
         "只应用到当前分支，保留原记录。若应用产生冲突，请先解决冲突。"
       }

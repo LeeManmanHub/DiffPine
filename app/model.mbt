@@ -11,6 +11,7 @@ struct Snapshot {
   operation : String
   mergeHead : String
   mergeMessage : String
+  author : String
   raw : String
   token : String
   indexStamps : Map[String, String]
@@ -50,6 +51,9 @@ struct Preview {
   notice : String
   version : String
   canHunk : Bool
+  canLines : Bool
+  paged : Bool
+  blockKeys : Array[String]
   canRestore : Bool
 }
 
@@ -125,7 +129,16 @@ struct Model {
 
 ///|
 fn blank_preview() -> Preview {
-  { text: "", notice: "", version: "", canHunk: false, canRestore: false, }
+  {
+    text: "",
+    notice: "",
+    version: "",
+    canHunk: false,
+    canLines: false,
+    paged: false,
+    blockKeys: [],
+    canRestore: false,
+  }
 }
 
 ///|
@@ -140,6 +153,7 @@ let app : Model = {
     operation: "",
     mergeHead: "",
     mergeMessage: "",
+    author: "",
     raw: "",
     token: "",
     indexStamps: {},

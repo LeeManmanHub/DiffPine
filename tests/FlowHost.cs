@@ -18,6 +18,18 @@ namespace DiffPine
                 case "open":
                     if (req.path != repo.Root) { throw new InvalidOperationException("样例路径不符"); }
                     return repo.Refresh();
+                case "toolInfo": return new { path = "" };
+                case "overview":
+                    if (req.path == repo.Root) { return Repository.Overview(req.path); }
+                    if (req.path != Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "并行工作")) { throw new InvalidOperationException("仅允许工作树样例"); }
+                    return Repository.Overview(req.path);
+                case "treeEdit":
+                    if (Path.GetFullPath(req.path) != Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "并行工作"))
+                    { throw new InvalidOperationException("仅允许在本次样例旁操作一个工作树"); }
+                    return repo.Dispatch(req);
+                case "trees": case "blame": case "scanDiff": case "pageDiff": case "pictures":
+                case "records": case "backupDiff": case "discardFiles": case "recover": case "planPreview":
+                case "graph": case "historyRefs": case "compare": case "revisionInfo": case "historyPreview": case "historyApply":
                 case "refresh": case "diff": case "log": case "changed":
                 case "conflict": case "saveDraft": case "resolve": case "finishMerge": case "abortMerge":
                 case "pointList": case "pointCompare": case "pointCreate": case "pointDiff": case "pointRestore": case "pointDelete":

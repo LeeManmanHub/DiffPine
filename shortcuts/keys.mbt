@@ -16,6 +16,7 @@ pub let commands : Array[(String, String, String)] = [
   ("reveal", "定位文件", "Ctrl+Shift+E"),
   ("shelves", "临时保存与恢复", "Ctrl+Shift+S"),
   ("read-dir", "连续预览列表", "Ctrl+Shift+L"),
+  ("find-code", "搜索改动内容", "Ctrl+Shift+F"),
 ]
 
 ///|
@@ -65,7 +66,18 @@ pub fn bindings(raw : String) -> Map[String, String] {
   }
   let seen : Map[String, Bool] = Map([])
   for item in commands {
-    let value = saved.get_or_default(item.0, item.2)
+    let mut value = saved.get_or_default(item.0, item.2)
+    // 老版本允许把 Ctrl+Shift+F 分给其他命令。只给新命令补一个空闲键，保留原有配置。
+    if item.0 == "find-code" && !saved.contains(item.0) && seen.contains(value) {
+      for key in "GHIJKLMNOPQRSTUVWXYZABCDEF" {
+        let candidate = chord(key.to_string(), true, true)
+        if allowed(candidate) && !seen.contains(candidate) {
+          value = candidate
+          saved[item.0] = value
+          break
+        }
+      }
+    }
     if !allowed(value) || seen.contains(value) {
       return defaults
     }

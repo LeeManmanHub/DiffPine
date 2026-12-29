@@ -54,6 +54,9 @@ fn save_shelf(cmd : Command) -> String raise {
   if cmd.head == "" {
     raise Rejected("首次提交后才能临时保存。")
   }
+  if cmd.kind == "selected" {
+    return save_subset(cmd)
+  }
   let files = parse_status(cmd.raw)
   if !files.any(f => cmd.track || f.y != "?") {
     raise Rejected("没有符合范围的改动。")
@@ -80,12 +83,10 @@ fn save_shelf(cmd : Command) -> String raise {
 
 ///|
 fn restore_shelf(cmd : Command) -> String raise {
-  if cmd.raw != "" {
-    raise Rejected(
-      "请先提交或临时保存当前改动，再恢复记录。",
-    )
-  }
   let key = check_shelf(cmd.oid)
+  if cmd.raw != "" {
+    return restore_subset(cmd, key)
+  }
   let args = ["stash", "apply"]
   if cmd.track {
     args.push("--index")

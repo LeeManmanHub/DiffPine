@@ -21,7 +21,55 @@ namespace DiffPine
         private readonly string initial;
         private readonly SemaphoreSlim gate = new SemaphoreSlim(1, 1);
         private Repository repo;
+        private RepositoryMonitor monitor;
+        private readonly System.Windows.Forms.Timer watchTimer = new System.Windows.Forms.Timer { Interval = 300 };
         private bool modifying, mergeEdited, closeRequested;
+        private readonly System.Collections.Generic.List<Repository.ComparisonCopies> copies =
+            new System.Collections.Generic.List<Repository.ComparisonCopies>();
+
+        // 只接受用户在本机选择的程序，不从仓库配置或页面命令读取启动参数。
+        private static string ToolFile { get { return Path.Combine(Git.Data, "external-diff.txt"); } }
+
+        private static string DiffTool()
+        {
+            string path = File.Exists(ToolFile) ? File.ReadAllText(ToolFile, Git.Strict) : "";
+            if (path.Length < 4 || path[1] != ':' || path[2] != '\\' ||
+                !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase) || !File.Exists(path)) { return ""; }
+            return path;
+        }
+
+        private string ChooseTool()
+        {
+            using (var picker = new OpenFileDialog { Title = "选择可信的双文件对比程序", Filter = "Windows 应用程序|*.exe",
+                CheckFileExists = true, RestoreDirectory = true, Multiselect = false })
+            {
+                if (picker.ShowDialog(this) != DialogResult.OK) { return DiffTool(); }
+                string path = Path.GetFullPath(picker.FileName);
+                if (path.Length < 4 || path[1] != ':' || !path.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+                { throw new InvalidOperationException("请选择本机的对比工具 .exe。"); }
+                Directory.CreateDirectory(Git.Data);
+                File.WriteAllText(ToolFile, path, Git.Strict);
+                return path;
+            }
+        }
+
+        private async Task<object> StartComparison(Request req)
+        {
+            string tool = DiffTool();
+            if (tool == "" || tool != req.target) { throw new InvalidOperationException("请重新确认外部对比程序。"); }
+            var pair = await Task.Run(() => repo.PrepareComparison(req));
+            try
+            {
+                using (var child = Process.Start(new ProcessStartInfo(tool, Git.Arg(pair.Left) + " " + Git.Arg(pair.Right))
+                    { UseShellExecute = false, WorkingDirectory = Path.GetDirectoryName(tool) }))
+                {
+                    // 单实例编辑器会把参数转交现有进程，副本保留到 DiffPine 退出。
+                    copies.Add(pair);
+                }
+                return new { path = pair.Folder };
+            }
+            catch { pair.Dispose(); throw; }
+        }
 
         [STAThread]
         public static void Main(string[] args)
@@ -49,6 +97,11 @@ namespace DiffPine
             browser.AllowExternalDrop = false;
             Controls.Add(browser);
             Shown += Initialize;
+            watchTimer.Tick += (sender, args) => {
+                if (!modifying && monitor != null && monitor.Take())
+                { Post(Serializer().Serialize(new { id = 0, command = "watch" })); }
+            };
+            FormClosed += (sender, args) => { watchTimer.Dispose(); if (monitor != null) { monitor.Dispose(); } foreach (var pair in copies) { pair.Dispose(); } };
             FormClosing += (sender, e) =>
             {
                 if (modifying && e.CloseReason == CloseReason.UserClosing)
@@ -122,6 +175,13 @@ namespace DiffPine
             switch (req.action)
             {
                 case "ready": return new { initial, git = Git.Exe ?? "" };
+                case "toolInfo": return new { path = DiffTool() };
+                case "chooseTool":
+                    await Task.Yield();
+                    return new { path = ChooseTool() };
+                case "forgetTool":
+                    if (File.Exists(ToolFile)) { File.Delete(ToolFile); }
+                    return new { path = "" };
                 case "pick":
                     // 先退出 WebView2 的消息栈，再进入 Windows 模态循环。
                     await Task.Yield();
@@ -132,14 +192,25 @@ namespace DiffPine
                 case "clone":
                     modifying = true;
                     return new { path = await Task.Run(() => Repository.Clone(req.source, req.path)) };
+                case "overview": return await Task.Run(() => Repository.Overview(req.path));
                 case "open":
                     var next = await Task.Run(() => new Repository(req.path));
-                    var snap = await Task.Run(() => next.Refresh());
+                    RepositoryMonitor listener = null;
+                    // 网络盘可能没有监听权限，仍允许手动刷新。先监听再读取快照，避免打开时漏事件。
+                    try { listener = await Task.Run(() => next.MonitorChanges()); }
+                    catch (Exception) { Post(Serializer().Serialize(new { id = 0, command = "watch-unavailable" })); }
+                    Snapshot snap;
+                    try { snap = await Task.Run(() => next.Refresh()); }
+                    catch { if (listener != null) { listener.Dispose(); } throw; }
+                    if (monitor != null) { monitor.Dispose(); }
+                    monitor = listener;
+                    watchTimer.Enabled = monitor != null;
                     repo = next;
                     Text = snap.name + "  ·  DiffPine";
                     return snap;
             }
             if (repo == null || req.repo != repo.Root) { throw new InvalidOperationException("请重新打开仓库。"); }
+            if (req.action == "externalDiff") { return await StartComparison(req); }
             if (req.action == "reveal")
             {
                 var args = await Task.Run(() => repo.RevealArguments(req));
@@ -155,6 +226,8 @@ namespace DiffPine
             }
             switch (req.action)
             {
+                case "blame": case "pictures": case "scanDiff": case "pageDiff": case "trees": case "graph": case "historyRefs":
+                case "revisionInfo": case "compare": case "backupDiff": case "shelves": case "shelfFiles":
                 case "refresh": case "diff": case "changed": case "log": case "records": case "branches": case "conflict": break;
                 default: modifying = true; break;
             }

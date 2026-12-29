@@ -19,10 +19,42 @@ fn update_settings() -> Unit {
 ///|
 /// 弹窗的回调先取出再关闭，保证一次确认只执行一次。
 fn event(key : String, data : String) -> Unit {
+  if key == "watch-later" {
+    nav.changed = true
+    return
+  }
+  if key == "watch" {
+    watch_changed()
+    return
+  }
+  if key == "watch-ready" {
+    drain_watch()
+    return
+  }
   if app.busy {
     return
   }
   match key {
+    "auto-watch" => {
+      nav.watching = !nav.watching
+      remember_flag("auto-watch", nav.watching)
+      if nav.watching {
+        nav.changed = true
+      }
+      update_settings()
+    }
+    "folder-history" => show_path_history(data, true)
+    "folder-discard" => discard_folder(data)
+    "backup-diff" => inspect_backup(data)
+    "find-code" => code_search()
+    "find-start" => start_search()
+    "find-jump" => choose_match(number(data))
+    "find-step" => next_match(number(data))
+    "find-close" => clear_matches()
+    "diff-space" => {
+      nav.space = data
+      fetch_diff()
+    }
     "points" => point_request("pointList", {})
     "point-settings" | "point-clean" | "point-create" => point_options(key)
     "point-drop" => remove_points([data])
@@ -195,11 +227,12 @@ fn event(key : String, data : String) -> Unit {
       }
     }
     "tab" => {
-      if data == "history" && app.log_path != "" {
+      if data == "history" && is_past() && app.log_path != "" {
         app.query = ""
         app.log_path = ""
+        nav.folder = false
       }
-      switch_tab(data)
+      switch_tab(data, remember=true)
     }
     "filter" => {
       work.offset = 0
@@ -275,6 +308,8 @@ fn event(key : String, data : String) -> Unit {
     "menu-stage"
     | "menu-unstage"
     | "menu-seen"
+    | "menu-external"
+    | "menu-blame"
     | "menu-restore"
     | "menu-reveal"
     | "menu-history" => file_command(key, data)
@@ -294,10 +329,12 @@ fn event(key : String, data : String) -> Unit {
     "clear-log" => {
       app.query = ""
       app.log_path = ""
+      nav.folder = false
       fetch_log()
     }
     "all-history" => {
       app.log_path = ""
+      nav.folder = false
       fetch_log()
     }
     "search-log" => {
@@ -362,12 +399,13 @@ fn event(key : String, data : String) -> Unit {
       effect("font", data)
       update_settings()
     }
-    _ => ()
+    _ => history_event(key, data)
   }
 }
 
 ///|
 fn main {
+  nav.watching = load("auto-watch") != "0"
   app.recent = read_saved("recent", [])
   app.split = load("split") == "1"
   app.flat = load("flat") == "1"

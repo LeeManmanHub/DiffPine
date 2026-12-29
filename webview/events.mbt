@@ -54,8 +54,12 @@ fn on_input(target : Node) -> Unit {
   let name = target.str("id")
   let text = target.str("value")
   match name {
-    "message" | "filter" | "branch-filter" | "remote-target" =>
-      send(name, value=text)
+    "batch-message"
+    | "message"
+    | "filter"
+    | "branch-filter"
+    | "remote-target"
+    | "graph-search" => send(name, value=text)
     "log-input" if text == "" => send("search-log")
     _ => ()
   }
@@ -76,6 +80,15 @@ fn key_command(
     return "by-path"
   }
   if dialog {
+    if key == "enter" && id == "graph-branch" {
+      return "graph-ref"
+    }
+    if key == "enter" && (id == "range-from" || id == "range-to") {
+      return "range-start"
+    }
+    if key == "enter" && id == "code-needle" {
+      return "find-start"
+    }
     if key == "enter" && id == "local-name" {
       return "switch-confirm"
     }
@@ -110,7 +123,9 @@ fn key_command(
     if editing &&
       (
         !(ctrl || key == "f5") ||
-        !["open", "branches", "focus-filter", "refresh", "commit"].contains(op)
+        !["open", "branches", "focus-filter", "find-code", "refresh", "commit"].contains(
+          op,
+        )
       ) {
       return ""
     }
@@ -219,6 +234,7 @@ fn bind_events() -> Unit {
   @dom.on_document("compositionend", fn(e) {
     channel.composing = false
     on_input(e.target())
+    send("watch-ready")
   })
   @dom.on_document("input", fn(e) {
     if !channel.composing && !e.flag("isComposing") {
@@ -229,7 +245,8 @@ fn bind_events() -> Unit {
     let target = e.target()
     let name = target.str("id")
     match name {
-      "scope" | "remote-name" => send(name, value=target.str("value"))
+      "scope" | "remote-name" | "diff-space" =>
+        send(name, value=target.str("value"))
       "sync-track" =>
         send(name, value=if target.flag("checked") { "1" } else { "" })
       _ => ()
