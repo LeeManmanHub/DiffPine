@@ -1,11 +1,17 @@
 # DiffPine
 
+Windows 上按目录审阅 Git 改动的桌面工具。把同一文件的不同改动分给不同提交计划，在再次编辑后只复查变化的区块。
+
+[English](README.en.md) · [快速上手](docs/快速上手.md) · [从源码构建与样例](docs/BUILD.md) · [MoonBit 核心库](gitcore/README.md) · [实测](docs/BENCHMARKS.md) · [架构](docs/ARCHITECTURE.md)
+
 ## 打开仓库
 
 在 Windows x64 上安装 Git for Windows、.NET Framework 4.8 和 WebView2 运行时。完整解压便携包，双击 `DiffPine.exe`。
 
 - **本地仓库**　点击「选择项目文件夹」，或粘贴仓库路径后按回车。
 - **远端仓库**　点击「克隆仓库」，填写仓库地址和本地保存位置。
+
+第一次试用可在源码目录用 PowerShell 7 运行 `./scripts/New-Sample.ps1 -WithRemote`，打开生成的 `release/分支同步试用`。选择 `web/src/views/users/index.vue`，分别查看已暂存和未暂存的改动。样例的远端位于本机。
 
 ## 查看改动
 
@@ -34,3 +40,5 @@
 - **回滚新增**　默认取消暂存并保留本地文件。只有勾选「同时删除本地文件」并确认，才会备份并删除。
 - **恢复历史版本**　在提交历史中右键文件，选择「还原此版本」。如果文件已删除，选择「恢复删除前版本」。
 - **找回误丢弃的修改**　打开「恢复记录」，对比备份与当前文件后再恢复。
+
+[更新记录](CHANGELOG.md) · [MIT](LICENSE) · [第三方说明](THIRD_PARTY.md) · [公开前核对](docs/RELEASE-CHECK.md)

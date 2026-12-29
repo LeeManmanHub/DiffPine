@@ -3,6 +3,7 @@
 /.mooncakes/
 /.deps/
 /editor/node_modules/
+/tests/dom/node_modules/
 /editor/dist/
 /release/
 /.qa/

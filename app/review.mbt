@@ -29,34 +29,7 @@ let review : ReviewState = {
 }
 
 ///|
-/// 两个独立的滚动校验值仅用于匹配已读块。恢复和提交仍由原生宿主核对完整内容。
-fn block_ids(patch : Patch) -> Array[String] {
-  let ids = []
-  for part in patch.hunks {
-    let mut x = 17
-    let mut y = 41
-    let mut anchor = -1
-    let mut position = number(
-      part.heading.split(" ").to_array()[1][1:].split(",").to_array()[0],
-    )
-    for line in part.lines {
-      if line.sign != " " {
-        if anchor < 0 {
-          anchor = position
-        }
-        for c in (line.sign + line.text + "\n").iter() {
-          x = x * 31 + c.to_int()
-          y = y * 131 + c.to_int()
-        }
-      }
-      if line.sign == " " || line.sign == "-" {
-        position += 1
-      }
-    }
-    ids.push("\{anchor}.\{x}.\{y}")
-  }
-  ids
-}
+using @gitcore {block_ids}
 
 ///|
 fn block_key(kind : String) -> String {

@@ -94,6 +94,7 @@ try {
     if ($LASTEXITCODE) { throw 'Windows 桌面程序编译失败。' }
     $compiler = "$CacheDir/zig-x86_64-windows-0.14.1"
     Copy-Item -LiteralPath "$compiler/LICENSE" -Destination "$target/Zig-LICENSE.txt" -Force
+    Copy-Item -LiteralPath "$root/LICENSE","$root/THIRD_PARTY.md" -Destination $target -Force
     Copy-Item -LiteralPath "$compiler/lib/libc/mingw/COPYING" -Destination "$target/MinGW-LICENSE.txt" -Force
     Copy-Item -LiteralPath "$CacheDir/DiffPineCore.dll" -Destination $target -Force
     Copy-Item -LiteralPath $dlls -Destination $target -Force

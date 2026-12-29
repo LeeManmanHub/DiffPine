@@ -1,0 +1,37 @@
+# 只校验和打包，不上传产物、不发布版本。@author liy
+name: DiffPine Windows
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: windows-2022
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24.14.0
+      - name: Check, build and test offline fixtures
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $cache = Join-Path $env:RUNNER_TEMP 'DiffPine-ci'
+          ./scripts/Prepare-CI.ps1 -CacheDir $cache
+          ./scripts/Measure-Languages.ps1 -Minimum 80
+          ./scripts/Pack-Core.ps1
+          ./build.ps1 -CacheDir $cache -Check -Zip -SideBySide
+          ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -Workbench
+          ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -Merge
+          ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide
+          ./scripts/Test-Browser.ps1 -SideBySide
+          ./scripts/Test-Browser.ps1 -SideBySide -Merge
+          ./scripts/Measure-Review.ps1 -CacheDir $cache -UseBuiltEngine -Runs 1

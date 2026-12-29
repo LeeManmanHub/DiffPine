@@ -1,0 +1,47 @@
+# 在 Windows 从源码复现
+
+## 构建便携包
+
+使用 Windows x64、PowerShell 7、Git for Windows、Node.js 24（本次为 24.14.0）、.NET Framework 4.8 及 WebView2 Runtime。在项目根目录执行，路径可含中文。首次准备需要联网读取公开依赖。构建脚本校验 MoonBit SDK、标准库、Zig 和 WebView2 压缩包摘要，npm 使用锁文件。复用已有缓存时需确保来源可信。
+
+```powershell
+$cache = Join-Path $env:LOCALAPPDATA 'DiffPine-build'
+# 新缓存仅执行一次，已准备好时跳过
+./scripts/Prepare-CI.ps1 -CacheDir $cache
+$env:MOON_HOME = Join-Path $cache 'moon'
+$env:PATH = "$env:MOON_HOME/bin;$env:PATH"
+./scripts/Measure-Languages.ps1 -Minimum 80
+./scripts/Pack-Core.ps1
+./build.ps1 -CacheDir $cache -Check -Zip -SideBySide
+```
+
+- 桌面入口为 `release/1.2.2/DiffPine/DiffPine.exe`。便携包为 `release/DiffPine-1.2.2-win-x64.zip`。请保留同目录中的 DLL、ui 和许可说明。重复打包前先确认该版本未在运行，或在独立源码副本中构建。
+- 独立库包位于 `artifacts/core-*/liy-diffpine-review-1.2.2.zip`。解压后只有模块、标准库依赖说明、MIT、示例和核心库。打包脚本会将解压结果在 JS、Wasm-GC 运行并检查 native 目标，不连接 Mooncakes 账号。
+- 已有 MoonBit CLI 时可直接运行 `moon run examples/review --target js`，预期三个文件里一个已阅、一个疑似产物，复审列表仅含下标 1。
+- 当前工作流以 1.0.0-rc3+59b6157b9 编译器为准。只检查原生引擎时用 `moon check engine --target native`。界面和 DOM 包需要 JS 后端。
+
+## 不打开桌面窗口的测试
+
+下列脚本使用合成样例和本机文件远端。不要在设置了 GIT_DIR、GIT_WORK_TREE 或 GIT_INDEX_FILE 的会话运行。确保 Git 已能从 PATH 调用。
+
+```powershell
+./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -Workbench
+./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -Merge
+./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide
+./scripts/Test-Browser.ps1 -SideBySide
+./scripts/Test-Browser.ps1 -SideBySide -Merge
+./scripts/Measure-Review.ps1 -CacheDir $cache -UseBuiltEngine -Runs 3
+```
+
+`-Check` 运行 MoonBit、编辑器、Git、分支同步、冲突和工作台回归。Test-Flow 在虚拟 DOM 中操作真实本地 Git，Test-Browser 校验压缩包并输出只读样例网址。只读页只能回放已录制的宿主响应。Measure-Review 的 `-UseBuiltEngine` 复用本次已编译的 DLL，改过引擎后应去掉该参数重编。
+
+## 自己试用
+
+```powershell
+./scripts/New-Sample.ps1 -WithRemote
+./scripts/New-ConflictSample.ps1 -Destination "$PWD/release/三栏演练" -StartMerge
+```
+
+打开第一个仓库，检查目录树里的 6 个改动、部分暂存和目录审阅。打开第二个仓库，观察冲突队列并在合并编辑器中逐块选择。样例脚本拒绝覆盖已有目录。
+
+[持续集成配置](../.github/workflows/windows.yml) 在 Windows 上执行上述构建和检查。权限为只读，无发布、推送、上传或签名步骤。测试样例、构建缓存、原始测量产物不进入版本库。

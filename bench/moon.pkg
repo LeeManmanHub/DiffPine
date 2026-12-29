@@ -1,0 +1,6 @@
+// 在 Node.js 下单独测量纯 MoonBit 的审阅逻辑。@author liy
+import {
+  "liy/diffpine/gitcore",
+}
+pkgtype(kind: "executable")
+supported_targets = "js"

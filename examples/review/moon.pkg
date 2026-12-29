@@ -1,0 +1,5 @@
+// 宿主和独立包都运行同一份示例。@author liy
+import {
+  "liy/diffpine/gitcore",
+}
+pkgtype(kind: "executable")

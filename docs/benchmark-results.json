@@ -1,0 +1,82 @@
+{
+  "git": "git version 2.52.0.windows.1",
+  "moon": "moon 0.1.20261218 (6ec65ea 2026-12-18)",
+  "node": "v24.14.0",
+  "rows": [
+    {
+      "run": 1,
+      "core": {
+        "treeMs": 19.259499999999996,
+        "recheckMs": 4.394399999999997,
+        "visible": 10,
+        "artifacts": 3000,
+        "pending": [
+          49
+        ]
+      },
+      "host": {
+        "openEmpty": 648.02,
+        "plan1": 2791.84,
+        "plan2": 2389.62,
+        "plan3": 2639.52,
+        "rollback": 1505.79,
+        "pageStart": 100.63,
+        "patchBytes": 3389023,
+        "open100": 431.31,
+        "refresh100": 362.05,
+        "refresh3010": 642.88,
+        "peakMiB": 54.49
+      }
+    },
+    {
+      "run": 2,
+      "core": {
+        "treeMs": 19.2117,
+        "recheckMs": 4.8056999999999945,
+        "visible": 10,
+        "artifacts": 3000,
+        "pending": [
+          49
+        ]
+      },
+      "host": {
+        "openEmpty": 660.95,
+        "plan1": 2161.95,
+        "plan2": 1932.33,
+        "plan3": 2469.25,
+        "rollback": 1650.07,
+        "pageStart": 115.43,
+        "patchBytes": 3389023,
+        "open100": 400.8,
+        "refresh100": 321.02,
+        "refresh3010": 689.17,
+        "peakMiB": 54.13
+      }
+    },
+    {
+      "run": 3,
+      "core": {
+        "treeMs": 19.708000000000006,
+        "recheckMs": 5.400499999999994,
+        "visible": 10,
+        "artifacts": 3000,
+        "pending": [
+          49
+        ]
+      },
+      "host": {
+        "openEmpty": 690.48,
+        "plan1": 2683.4,
+        "plan2": 2015.38,
+        "plan3": 2052.56,
+        "rollback": 1112.35,
+        "pageStart": 92.81,
+        "patchBytes": 3389023,
+        "open100": 407.09,
+        "refresh100": 198.46,
+        "refresh3010": 464.02,
+        "peakMiB": 54.17
+      }
+    }
+  ]
+}
