@@ -276,8 +276,9 @@ namespace DiffPine
             bob = Init("额外协作端");
             repo = new Repository(alice.Root);
             string initial = Commit(alice, ".gitignore", "cache.txt");
-            alice.Write(new[] { "remote", "add", "origin", server.Root });
+            // 先创建远端分支，再配置 origin，避免部分 Git 版本按相同 URL 自动更新跟踪引用。@author liy
             alice.Write(new[] { "push", server.Root, "HEAD:refs/heads/ready" });
+            alice.Write(new[] { "remote", "add", "origin", server.Root });
             Check(alice.Read("for-each-ref", "refs/remotes/") == "", "已有远端分支但本机尚无跟踪记录");
             var existing = Plan("push","ready",true);
             Check(existing.mode == "track" && existing.outgoing == 0, "相同提交只需设置上游");
