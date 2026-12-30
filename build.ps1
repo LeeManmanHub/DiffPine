@@ -6,7 +6,8 @@ param(
     [switch]$Preview,
     [switch]$SideBySide,
     [switch]$GuiTest,
-    [switch]$Zip
+    [switch]$Zip,
+    [switch]$Portable
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -20,6 +21,11 @@ $view = Join-Path $CacheDir 'wv'
 $version = '1.0.3537.50'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $target = Join-Path $root 'release/DiffPine'
+# 单文件版只取本次干净构建的内容，绝不打包用户正在使用的目录。@author liy
+if ($Portable) {
+    if ($Preview -or $GuiTest -or $Zip -or $SideBySide) { throw '请单独使用 -Portable，可与 -Check 一起使用。' }
+    $target = Join-Path $root ('.qa/portable-' + [Guid]::NewGuid().ToString('N') + '/DiffPine')
+}
 # 旧版正在使用时，可选择在独立目录生成完整的新版本。
 if ($SideBySide) { $target = Join-Path $root 'release/1.2.2/DiffPine' }
 if ($Preview) {
@@ -90,6 +96,7 @@ try {
     $desktop = @('/target:winexe',"/out:$target/DiffPine.exe","/win32icon:$icon","/win32manifest:$root/native/app.manifest")
     foreach ($dll in $dlls) { $desktop += "/r:$dll" }
     if ($GuiTest) { $desktop += '/define:GUI_TEST;TEST'; $desktop += (Join-Path $root "tests/GuiSmoke.cs") }
+    if ($Portable) { $desktop += '/define:PORTABLE' }
     & $csc @common @desktop @native
     if ($LASTEXITCODE) { throw 'Windows 桌面程序编译失败。' }
     $compiler = "$CacheDir/zig-x86_64-windows-0.14.1"
@@ -113,6 +120,10 @@ try {
         Copy-Item -LiteralPath "$root/ui/$file" -Destination "$target/ui/$file" -Force
     }
     Write-Output "Built $target/DiffPine.exe"
+    if ($Portable) {
+        Copy-Item -LiteralPath "$root/docs/快速上手.md" -Destination $target
+        & "$root/scripts/Pack-Portable.ps1" -CacheDir $CacheDir -AppDir $target
+    }
     if ($Zip) {
         $guide = "$root/docs/快速上手.md"
         if (Test-Path -LiteralPath $guide) { Copy-Item -LiteralPath $guide -Destination "$target/快速上手.md" -Force }

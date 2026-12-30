@@ -9,7 +9,9 @@
 | [Microsoft WebView2](https://www.nuget.org/packages/Microsoft.Web.WebView2/1.0.3537.50) | WinForms 控件、加载器 | WebView2-LICENSE.txt、WebView2-NOTICE.txt |
 | [Zig](https://ziglang.org/) 和 [MinGW-w64](https://www.mingw-w64.org/) | 编译 DLL、C 运行时 | Zig-LICENSE.txt、MinGW-LICENSE.txt |
 
-[Git for Windows](https://gitforwindows.org/) 由用户独立安装，本工具调用本机 Git 命令。Windows、.NET Framework 和 WebView2 Runtime 由系统或用户提供。esbuild 和 resvg-js 只用于构建，具体版本见 editor/package-lock.json。jsdom 只用于无窗口测试。
+ZIP 版调用本机 [Git for Windows](https://gitforwindows.org/)。单文件版另外内嵌未经修改的 [MinGit-2.56.1.2-64-bit.zip](https://github.com/git-for-windows/git/releases/tag/v2.56.1.windows.2)，仅在本机缺少 Git 时使用。Git 采用 GPL v2，见 [对应版本源代码](https://github.com/git-for-windows/git/tree/v2.56.1.windows.2) 和 [构建脚本](https://github.com/git-for-windows/build-extra/tree/main/mingit)。随包保留 MinGit 的 LICENSE.txt、etc/package-versions.txt 与各组件的许可文件。
+
+Windows、.NET Framework 和 WebView2 Runtime 由系统或用户提供。esbuild 和 resvg-js 只用于构建，具体版本见 editor/package-lock.json。jsdom 只用于无窗口测试。
 
 ## 设计与验证
 

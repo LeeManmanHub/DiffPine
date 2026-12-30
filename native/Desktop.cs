@@ -74,6 +74,22 @@ namespace DiffPine
         [STAThread]
         public static void Main(string[] args)
         {
+#if PORTABLE
+            // 便携版无窗口自检只加载随包组件，不打开任何仓库或 WebView2 用户配置。@author liy
+            if (args.Length == 1 && args[0] == "--diffpine-portable-check")
+            {
+                try
+                {
+                    string dir = AppDomain.CurrentDomain.BaseDirectory;
+                    if (String.IsNullOrEmpty(CoreWebView2Environment.GetAvailableBrowserVersionString())) { Environment.ExitCode = 2; return; }
+                    if (Engine.Run(new { parser = "changes", text = "" }) != "[]") { Environment.ExitCode = 3; return; }
+                    new Git(dir).Exec(new[] { "--version" }).Require();
+                    if (!File.Exists(Path.Combine(dir, "ui", "index.html"))) { Environment.ExitCode = 4; }
+                }
+                catch (Exception) { Environment.ExitCode = 5; }
+                return;
+            }
+#endif
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new Desktop(args.Length > 0 ? args[0] : ""));
@@ -159,9 +175,20 @@ namespace DiffPine
                 };
                 web.Navigate(AppUrl);
             }
+            catch (WebView2RuntimeNotFoundException)
+            {
+                if (MessageBox.Show(this, "这台电脑缺少 Microsoft Edge WebView2 运行时。是否打开微软官方下载页？安装后请重新打开 DiffPine。",
+                    "DiffPine", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                {
+                    const string download = "https://developer.microsoft.com/microsoft-edge/webview2/#download";
+                    try { Process.Start(new ProcessStartInfo(download) { UseShellExecute = true }); }
+                    catch (System.ComponentModel.Win32Exception) { MessageBox.Show(this, download, "DiffPine"); }
+                }
+                Close();
+            }
             catch (Exception ex)
             {
-                MessageBox.Show(this, "启动失败，请确认已安装 Microsoft Edge WebView2 运行时，并将压缩包完整解压。\n\n" + ex.Message, "DiffPine");
+                MessageBox.Show(this, "启动失败，请检查 Microsoft Edge WebView2 运行时及程序文件。\n\n" + ex.Message, "DiffPine");
                 Close();
             }
         }

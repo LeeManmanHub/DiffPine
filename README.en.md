@@ -6,7 +6,9 @@ DiffPine is a Windows Git client for reviewing changes by directory, revisiting 
 
 ## Try it locally
 
-Use Windows x64 with Git for Windows, .NET Framework 4.8 and WebView2 Runtime. Extract the entire portable archive and start `DiffPine.exe`. To build from source, run the commands below from the repository root in PowerShell 7 with Node.js 24 and Git installed. The first build downloads the toolchain and dependencies. Use an empty cache for setup.
+On Windows x64 with .NET Framework 4.8 and WebView2 Runtime, run `DiffPine-1.2.2-portable-win-x64.exe` directly. It uses your existing Git or its bundled MinGit. For the ZIP edition, install Git for Windows, extract the entire archive and start `DiffPine.exe`. Git LFS projects need a Git installation with LFS.
+
+To build from source, run the commands below from the repository root in PowerShell 7 with Node.js 24 and Git installed. The first build downloads the toolchain and dependencies. Use an empty cache for setup.
 
 ```powershell
 $cache = Join-Path $env:LOCALAPPDATA 'DiffPine-build'

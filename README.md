@@ -6,7 +6,12 @@ Windows 上按目录审阅 Git 改动的桌面工具。把同一文件的不同�
 
 ## 打开仓库
 
-在 Windows x64 上安装 Git for Windows、.NET Framework 4.8 和 WebView2 运行时。完整解压便携包，双击 `DiffPine.exe`。
+Windows x64 需要 .NET Framework 4.8 和 WebView2 运行时。缺少 WebView2 时可按提示打开微软下载页。
+
+- **单文件版**　双击 `DiffPine-1.2.2-portable-win-x64.exe`，只需传这一个文件。优先使用本机 Git，找不到时自动使用内置 MinGit。
+- **ZIP 版**　需安装 Git for Windows，完整解压后双击 `DiffPine.exe`。
+
+最近打开的项目只保存在当前 Windows 用户的电脑上，点击项目旁的 × 可从列表移除。首次提交需配置自己的 Git 姓名和邮箱，远端操作需相应权限。使用 Git LFS 的项目请安装含 LFS 的 Git for Windows。
 
 - **本地仓库**　点击「选择项目文件夹」，或粘贴仓库路径后按回车。
 - **远端仓库**　点击「克隆仓库」，填写仓库地址和本地保存位置。

@@ -20,6 +20,19 @@ $env:PATH = "$env:MOON_HOME/bin;$env:PATH"
 - 已有 MoonBit CLI 时可直接运行 `moon run examples/review --target js`，预期三个文件里一个已阅、一个疑似产物，复审列表仅含下标 1。
 - 当前工作流以 1.0.0-rc3+59b6157b9 编译器为准。只检查原生引擎时用 `moon check engine --target native`。界面和 DOM 包需要 JS 后端。
 
+## 单文件版
+
+在上述工具缓存准备好后，单独运行以下命令。首次构建会下载并校验官方 MinGit x64。只分发 `release/DiffPine-1.2.2-portable-win-x64.exe` 即可。
+
+```powershell
+./build.ps1 -CacheDir $cache -Portable -Check
+./scripts/Test-Portable.ps1 -CacheDir $cache -Flows
+```
+
+启动器按内容摘要将程序组件缓存到 `%LOCALAPPDATA%\DiffPinePortable`。系统 Git 不可用时才展开 MinGit。每次启动校验使用的组件，异常目录保留为 `old-*`。退出所有实例后可清理这个程序缓存，下次运行会重新生成。自检在临时目录测试缓存复用和修复，`-Flows` 还会用内置 Git 测试临时仓库。
+
+用户数据与程序缓存分开。新用户使用 `%LOCALAPPDATA%\DiffPine`，仅有旧目录时继续使用 `%LOCALAPPDATA%\ZhiLanGit`。最近 12 个项目的路径由 WebView2 在本机的 `WebView2` 子目录管理，存储键为 `zhilan:recent`。移除最近记录不会删除项目。回滚备份与检查点分别位于 `Recovery` 和 `Checkpoints`，请勿将整个用户数据目录发给他人。
+
 ## 不打开桌面窗口的测试
 
 下列脚本使用合成样例和本机文件远端。不要在设置了 GIT_DIR、GIT_WORK_TREE 或 GIT_INDEX_FILE 的会话运行。确保 Git 已能从 PATH 调用。
