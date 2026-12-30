@@ -1,6 +1,6 @@
-# DiffPine 公开前核对
+# DiffPine 发布检查清单
 
-本地准备不改变可见性。公开 GitHub、登记 Mooncakes 模块、发布可执行文件、报名和对外发送演示材料属于不同操作，请分别确认后执行。
+[GitHub 仓库](https://github.com/LeeManmanHub/DiffPine) 和 [Mooncakes 核心库](https://mooncakes.io/docs/LeeManmanHub/diffpine-review@0.1.0) 已公开。以下步骤用于复核后续发布。本地构建与测试不会自动上传产物。
 
 ## 复核源码
 
@@ -15,6 +15,7 @@
 ## 交付前核对
 
 - 按 [构建说明](BUILD.md) 在隔离目录运行检查、打包、自动测试，校验核心包解压示例。验证真实 Windows 窗口、首次安装、缩放和内网代理时另行安排可用设备。
-- 由项目所有者确认自有代码采用 MIT 的范围、Mooncakes 账号及模块归属。当前 `liy/diffpine-review` 是本地候选标识，未确认账号所有权或名称可用性。
+- 从同一提交构建单文件 EXE 和桌面 ZIP，核对版本号和随包许可。同步更新两个桌面附件、发布说明和 SHA-256 校验信息，再从公开链接下载并逐一比对。
+- 核对 [MIT](../LICENSE) 的适用范围和[第三方许可说明](../THIRD_PARTY.md)。桌面版 1.2.2 对应 Mooncakes 模块 `LeeManmanHub/diffpine-review@0.1.0`。在干净的使用方项目中按[核心库说明](../gitcore/README.md)安装并运行示例，确认输出为 `1`。`liy/diffpine-review` 仅用于独立源码归档。
 - 区分已有版本与赛期新增工作，保留真实提交、问题和回归证据。按赛事当期规则确认已有项目路径、桌面程序与独立库的验收方式、公开时间和截止时间。
 - 说明 AI 参与的开发和测试内容，演示时能解释已阅标记、暂存区隔离、误判处理与回滚限制。
