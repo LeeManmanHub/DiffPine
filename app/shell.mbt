@@ -80,12 +80,25 @@ fn render_composer() -> Unit {
     put("composer", merge_composer())
     return
   }
+  if list_tree.picking {
+    put("composer","<div class='cl-hold'>\{icon("folder")}<div><b>批量移动</b><p>勾选文件或目录，点「移入」选择列表，也可直接拖到列表标题。取消会保留原提交勾选。</p></div></div>")
+    return
+  }
+  if in_hold() {
+    put("composer","<div class='cl-hold'>\{icon("archive")}<div><b>暂不提交</b><p>这些文件不会被工作区全选或提交。右键移回默认变更后可重新勾选。</p></div></div>")
+    return
+  }
   let count = selected_files().length()
   let title = if count == 0 { "提交" } else { "提交 \{count} 个文件" }
   let hint = if app.repo.head == "" { "首次提交" } else { "本地提交" }
+  let preview = if is_index() {
+    "<span class='cl-selected'>已勾选 \{count} 个</span>"
+  } else {
+    button("tab","split","预览勾选 \{count}","只看本次提交的文件和差异",data="index",cls="cl-preview",off=count==0)
+  }
   let out = StringBuilder()
   out.write_string(
-    "<div class='composer-head'><b>\{hint}</b><div class='tools'>\{button("batches","box",if tasks.list.is_empty() {"计划"} else {"计划 \{tasks.list.length()}"},"多任务提交计划",cls="dp-plans")}\{button("template","doc","","用模板填写提交说明")}\{button("project-rules","settings","","提交规则与模板")}</div><button class='link' \{action("tab","index")}>已勾选 \{count} 个\{icon("right")}</button></div>",
+    "<div class='composer-head'><b>\{hint}</b><div class='tools'>\{button("batches","box",if tasks.list.is_empty() {"计划"} else {"计划 \{tasks.list.length()}"},"多任务提交计划",cls="dp-plans")}\{button("template","doc","","用模板填写提交说明")}\{button("project-rules","settings","","提交规则与模板")}</div>\{preview}</div>",
   )
   out.write_string(
     "<div id='range-warning'>\{range_hint()}</div><textarea spellcheck='false' id='message' placeholder='填写提交说明…' maxlength='24000'>\{h(app.draft)}</textarea>",

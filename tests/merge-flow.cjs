@@ -22,6 +22,9 @@ module.exports = async function mergeFlow(h) {
   const editor=()=>mode('merge-editor') && get('#mc-result .cm-content');
   const status=()=>text('#mc-count');
   const source=()=>fs.readFileSync(path.join(repo,ts),'utf8');
+  // 分组不能把冲突藏起来。继续合并时，完整暂存区中的暂不提交路径需单独确认。
+  w.localStorage.setItem('zhilan:changelists:'+repo.replaceAll('\\','/').toLowerCase(),
+    JSON.stringify({names:['暂不提交'],paths:{[ts]:'暂不提交'}}));
   w.eval(file('bridge.js'));
   w.eval(file('merge.js'));
   w.eval(file('app.js'));
@@ -145,6 +148,12 @@ module.exports = async function mergeFlow(h) {
   await dialog('merge-finish','merge-final');
   const message='feat(订单): 合并冲突演练';
   fill('merge-message',message);
+  check(get('#merge-include-held') && !get('#merge-include-held').checked && text('dialog').includes(ts),
+    '合并提交列明暂不提交的路径，默认不授权');
+  click('merge-submit');
+  await waitFor(()=>true);
+  check(mode('merge-final') && current()===initial,'未单独确认时不能提交完整暂存区');
+  get('#merge-include-held').click();
   await done('merge-submit');
   check(git('log','-1','--format=%P')===initial+' '+upstream && git('log','-1','--format=%s')===message &&
     !git('status','--porcelain') && git('rev-parse','@{u}')===upstream,'确认后生成双亲合并提交，工作区干净且未推送');

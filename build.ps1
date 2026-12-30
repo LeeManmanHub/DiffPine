@@ -7,7 +7,8 @@ param(
     [switch]$SideBySide,
     [switch]$GuiTest,
     [switch]$Zip,
-    [switch]$Portable
+    [switch]$Portable,
+    [switch]$Desktop
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -22,6 +23,7 @@ $version = '1.0.3537.50'
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $target = Join-Path $root 'release/DiffPine'
 # 单文件版只取本次干净构建的内容，绝不打包用户正在使用的目录。@author liy
+if ($Desktop) { $Portable = $true }
 if ($Portable) {
     if ($Preview -or $GuiTest -or $Zip -or $SideBySide) { throw '请单独使用 -Portable，可与 -Check 一起使用。' }
     $target = Join-Path $root ('.qa/portable-' + [Guid]::NewGuid().ToString('N') + '/DiffPine')
@@ -93,11 +95,12 @@ try {
     }
     $icon = Join-Path $root 'editor/dist/DiffPine.ico'
     $dlls = @("$view/lib/net462/Microsoft.Web.WebView2.Core.dll","$view/lib/net462/Microsoft.Web.WebView2.WinForms.dll")
-    $desktop = @('/target:winexe',"/out:$target/DiffPine.exe","/win32icon:$icon","/win32manifest:$root/native/app.manifest")
-    foreach ($dll in $dlls) { $desktop += "/r:$dll" }
-    if ($GuiTest) { $desktop += '/define:GUI_TEST;TEST'; $desktop += (Join-Path $root "tests/GuiSmoke.cs") }
-    if ($Portable) { $desktop += '/define:PORTABLE' }
-    & $csc @common @desktop @native
+    $desktopOptions = @('/target:winexe',"/out:$target/DiffPine.exe","/win32icon:$icon","/win32manifest:$root/native/app.manifest")
+    foreach ($dll in $dlls) { $desktopOptions += "/r:$dll" }
+    if ($GuiTest) { $desktopOptions += '/define:GUI_TEST;TEST'; $desktopOptions += (Join-Path $root "tests/GuiSmoke.cs") }
+    if ($Portable) { $desktopOptions += '/define:PORTABLE' }
+    if ($Desktop) { $desktopOptions += '/define:DESKTOP_TRIAL' }
+    & $csc @common @desktopOptions @native
     if ($LASTEXITCODE) { throw 'Windows 桌面程序编译失败。' }
     $compiler = "$CacheDir/zig-x86_64-windows-0.14.1"
     Copy-Item -LiteralPath "$compiler/LICENSE" -Destination "$target/Zig-LICENSE.txt" -Force
@@ -122,7 +125,26 @@ try {
     Write-Output "Built $target/DiffPine.exe"
     if ($Portable) {
         Copy-Item -LiteralPath "$root/docs/快速上手.md" -Destination $target
-        & "$root/scripts/Pack-Portable.ps1" -CacheDir $CacheDir -AppDir $target
+        & "$root/scripts/Pack-Portable.ps1" -CacheDir $CacheDir -AppDir $target -Trial:$Desktop
+    }
+    if ($Desktop) {
+        # 验证本次生成的单文件，再在实际桌面目录内原子替换，构建或测试失败时保留旧版。
+        $trial = Join-Path (Split-Path -Parent $target) 'portable.exe'
+        $expected = (Get-FileHash -LiteralPath $trial).Hash
+        & "$root/scripts/Test-Portable.ps1" -Executable $trial -CacheDir $CacheDir -Flows:$Check
+        $directory = [Environment]::GetFolderPath('DesktopDirectory')
+        if (-not [IO.Directory]::Exists($directory)) { throw '未找到当前用户的桌面。' }
+        $destination = Join-Path $directory 'DiffPine.exe'
+        $staging = Join-Path $directory ('DiffPine.' + [Guid]::NewGuid().ToString('N') + '.tmp')
+        try {
+            [IO.File]::Copy($trial, $staging)
+            if ((Get-FileHash -LiteralPath $staging).Hash -ne $expected) { throw '桌面试用版复制校验失败。' }
+            [IO.File]::Move($staging, $destination, $true)
+        } finally {
+            if ([IO.File]::Exists($staging)) { [IO.File]::Delete($staging) }
+        }
+        if ((Get-FileHash -LiteralPath $destination).Hash -ne $expected) { throw '桌面试用版最终校验失败。' }
+        Write-Output "PASS 桌面试用版 $destination SHA256 $expected"
     }
     if ($Zip) {
         $guide = "$root/docs/快速上手.md"

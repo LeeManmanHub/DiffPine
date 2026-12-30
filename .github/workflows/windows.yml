@@ -33,6 +33,7 @@ jobs:
           ./scripts/Pack-Core.ps1
           ./build.ps1 -CacheDir $cache -Check -Zip -SideBySide
           ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -Workbench
+          ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -ChangeLists
           ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -Merge
           ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide
           ./scripts/Test-Browser.ps1 -SideBySide

@@ -48,6 +48,7 @@ fn put(id : String, html : String) -> Unit {
     hide_tree_menu()
   }
   let region = by_id(id)
+  if id == "explorer" { cancel_list_drag() }
   let focus = @dom.active()
   let name = focus.str("id")
   let preserve = name != "" && region.contains(focus)

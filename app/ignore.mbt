@@ -6,7 +6,12 @@ fn ignore_menu(out : StringBuilder, path : String, first : String) -> Unit {
     "当前仓库只读"
   } else if @gitcore.ignore_rule(path, folder) is None {
     "不能忽略此路径"
-  } else if !app.files.any(f => @gitcore.ignore_matches(f, path, folder)) {
+  } else if !work.classified.candidates.any(f => @gitcore.ignore_matches(f, path, folder)) &&
+    !(if folder {
+      work.classified.generated.any(f => @gitcore.ignore_matches(f, path, true))
+    } else {
+      work.classified.reasons.contains(path)
+    }) {
     if folder {
       "目录内没有未跟踪文件"
     } else {

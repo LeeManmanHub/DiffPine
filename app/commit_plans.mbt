@@ -108,6 +108,7 @@ fn plan_assignment(files : Array[Change], block~ : Int32 = -1) -> Unit {
   if read_only() || is_past() || files.is_empty() {
     return
   }
+  if !check_list_scope(files.map(f => f.path)) { return }
   let list = []
   for f in files {
     let kind = if block >= 0 { app.kind } else { preview_kind(f) }
@@ -229,7 +230,9 @@ fn batch_detail(i : Int32) -> Unit {
       "\{entry.parts.length()} 个区块"
     }
     let changed = entry.stamp != version_stamp(entry.path, entry.kind)
-    let title = if changed { " · 内容有变化，需复核" } else { "" }
+    let title = if !list_allows(entry.path) {
+      " · 属于「" + h(list_label(assigned_list(entry.path))) + "」，不在当前列表"
+    } else if changed { " · 内容有变化，需复核" } else { "" }
     out.write_string(
       "<div class='dp-item dp-actions'>\{file_icon(entry.path)}<span class='truncate' title='\{h(entry.path)}'><b>\{h(entry.path)}</b><small>\{side} · \{range}\{title}</small></span>\{button("batch-remove","minus","","移出计划",data=entry.path)}</div>",
     )
@@ -281,6 +284,7 @@ fn preview_batch() -> Unit {
   guard selected_batch() is Some(group) else { return }
   group.draft = value("batch-message")
   save_batches()
+  if !check_list_scope(group.items.map(i => i.path)) { return }
   repo_wait("提交计划", "正在用独立索引重算本次实际差异…")
   request(
     "planPreview",
@@ -315,6 +319,7 @@ fn confirm_batch() -> Unit {
     return
   }
   let names = group.items.map(i => i.path)
+  if !check_list_scope(names) { return }
   let files = parse_changes(p.raw)
   let pending = staged_files().filter(f => !names.contains(f.path))
   let body = commit_notes(names) +
@@ -325,6 +330,7 @@ fn confirm_batch() -> Unit {
     body,
     "提交到本地",
     fn() {
+      if !check_list_scope(names) { return }
       busy(true)
       request(
         "commit",

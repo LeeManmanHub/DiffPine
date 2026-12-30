@@ -1,6 +1,6 @@
 # 创建一个供本机演练的独立 Git 仓库。只操作新目录，禁止覆盖已有项目。@author liy
 [CmdletBinding()]
-param([string]$Destination, [switch]$WithRemote)
+param([string]$Destination, [switch]$WithRemote, [switch]$ChangeLists)
 if (-not $Destination) {
     $name = if ($WithRemote) { '分支同步试用' } else { 'DiffPine 试用项目' }
     $Destination = Join-Path $PSScriptRoot "../release/$name"
@@ -71,6 +71,12 @@ $about = if ($WithRemote) {
 }
 Write-DiffPineSampleFile 'README.md' ("# DiffPine 试用项目" + [Environment]::NewLine + $about + [Environment]::NewLine)
 Invoke-DiffPineSampleGit add -- $orders $users 'web/src/api/orders.js' 'service/model/Order.java' 'README.md'
+if ($ChangeLists) {
+    # 构造已跟踪的 IDE 模块配置，区分未跟踪产物、部分暂存和相似扩展名。@author liy
+    $modules = @('api/api.iml','base/base.iml','orders/orders.IML','web/web.iml')
+    foreach ($item in $modules) { Write-DiffPineSampleFile $item '<module version="4"/>' }
+    Invoke-DiffPineSampleGit add -- @modules
+}
 Invoke-DiffPineSampleGit commit -m 'feat(订单): 创建订单和客户列表'
 Write-DiffPineSampleFile 'docs/使用说明.md' ("# 订单列表" + [Environment]::NewLine + "默认每页显示 10 条记录。" + [Environment]::NewLine)
 Invoke-DiffPineSampleGit add -- 'docs/使用说明.md'
@@ -99,6 +105,13 @@ if ($WithRemote) {
     } finally { $env:GIT_ALLOW_PROTOCOL = $previousProtocol }
 }
 Invoke-DiffPineSampleGit mv -- 'service/model/Order.java' 'service/model/OrderSummary.java'
+if ($ChangeLists) {
+    foreach ($item in $modules) { Write-DiffPineSampleFile $item '<module version="5"/>' }
+    Invoke-DiffPineSampleGit add -- 'base/base.iml'
+    Write-DiffPineSampleFile 'base/base.iml' '<module version="6"/>'
+    Write-DiffPineSampleFile 'api/api.iml.example' 'example'
+    Write-DiffPineSampleFile 'out/local.iml' '<module/>'
+}
 Write-DiffPineSampleFile $users ("<!-- 客户列表。@author liy -->" + [Environment]::NewLine + '<template><h1>客户与订单</h1></template>' + [Environment]::NewLine)
 Invoke-DiffPineSampleGit add -- $users
 Write-DiffPineSampleFile $users ("<!-- 客户列表。@author liy -->" + [Environment]::NewLine + '<template><h1>客户与最近订单</h1></template>' + [Environment]::NewLine)

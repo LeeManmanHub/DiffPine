@@ -34,7 +34,8 @@ w.HTMLDialogElement.prototype.close = function () { this.open = false; };
 w.TextEncoder = TextEncoder;
 w.TextDecoder = TextDecoder;
 w.addEventListener('error', e => failures.push(e.message));
-const host = spawn(path.join(dir, 'flow.exe'), [], { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] });
+const host = spawn(path.join(dir, 'flow.exe'), scenario === 'changelists' ? [scenario] : [],
+  { windowsHide: true, stdio: ['pipe', 'pipe', 'inherit'] });
 host.on('error', error => failures.push(error.message));
 w.chrome = { webview: {
   addEventListener: channel.addEventListener.bind(channel),
@@ -109,6 +110,11 @@ async function test() {
   w.eval(file('bridge.js'));
   w.eval(file('app.js'));
   await waitFor(() => branch() === original);
+  if (scenario === 'changelists') {
+    await require('./changelists-flow.cjs')({w,get,git,repo,text,mode,check,click,fill,waitFor,failures});
+    console.log('PASS changelists flow:', count);
+    return;
+  }
   if (scenario === 'workbench') {
     await require('./workbench-flow.cjs')({ w,get,git,repo,text,mode,check,click,fill,waitFor,channel,failures,pause });
     console.log('PASS workbench flow:', count);

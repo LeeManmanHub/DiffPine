@@ -1,7 +1,7 @@
 ///|
 /// 文件树渲染。目录勾选、展开、选择文件是三个互相独立的操作。@author liy
 fn checkbox(state : String, path : String, dir : Bool) -> String {
-  if is_past() {
+  if is_past() || (in_hold() && !list_tree.picking) || list_tree.collapsed {
     return ""
   }
   let glyph = match state {
@@ -14,12 +14,16 @@ fn checkbox(state : String, path : String, dir : Bool) -> String {
     "mixed" => "mixed"
     _ => "false"
   }
-  let key = if dir { "toggle-dir" } else { "toggle-file" }
-  let tip = match state {
+  let key = if list_tree.picking {
+    if dir { "cl-pick-dir" } else { "cl-pick" }
+  } else if dir { "toggle-dir" } else { "toggle-file" }
+  let tip = if list_tree.picking {
+    if state == "on" { "取消移动选择" } else { "选入批量移动" }
+  } else { match state {
     "locked" => "只读"
     "on" => "移出本次提交，保留 Git 状态"
     _ => "选入本次提交"
-  }
+  } }
   let locked = state == "locked" || read_only()
   "<button class='check \{state}' role='checkbox' aria-checked='\{checked}' title='\{tip}' aria-label='\{tip} \{h(path)}' \{action(key,path)}\{disabled(locked)}>\{icon(glyph)}</button>"
 }
@@ -37,7 +41,7 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
   let code = file.kind((is_index() && file.staged()) || is_past())
   let state = if file.conflict() {
     "locked"
-  } else if included(file) {
+  } else if tree_checked(file) {
     "on"
   } else {
     "off"
@@ -60,7 +64,7 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
     ""
   }
   out.write_string(
-    "<button class='file-name'\{entry} \{action("select",path)}>\{file_icon(path)}<span class='truncate'>\{h(label)}</span>",
+    "<button class='file-name'\{entry}\{drag_attribute()} \{action("select",path)}>\{file_icon(path)}<span class='truncate'>\{h(label)}</span>",
   )
   let plans = if is_past() { "" } else { batch_names(file.path) }
   if plans != "" {
@@ -73,7 +77,7 @@ fn file_row(out : StringBuilder, file : Change, level : Int32) -> Unit {
   } else if file.staged() && !is_past() && !is_index() {
     out.write_string("<span class='index-label'>已暂存</span>")
   }
-  if !seen && was_reviewed(path) {
+  if !seen && was_reviewed(file) {
     out.write_string(
       "<span class='partial' title='有新改动或尚有区块未审'>待复查</span>",
     )
@@ -116,7 +120,7 @@ fn show_folder(out : StringBuilder, first : Folder, level : Int32) -> Unit {
   )
   out.write_string(checkbox(dir.check(), dir.path, true))
   out.write_string(
-    "<button class='file-name' \{action("read-dir",dir.path)} aria-label='连续查看 \{name}'><span class='dir-icon'>\{icon(glyph)}</span><span class='truncate'>\{h(label)}</span>\{if collapsed {folder_numbers(dir)} else {""}}<small class='folder-progress\{active(dir.seen == dir.count)}'>\{dir.seen}/\{dir.count}</small></button></div>",
+    "<button class='file-name'\{drag_attribute()} \{action("read-dir",dir.path)} aria-label='连续查看 \{name}'><span class='dir-icon'>\{icon(glyph)}</span><span class='truncate'>\{h(label)}</span>\{if collapsed {folder_numbers(dir)} else {""}}<small class='folder-progress\{active(dir.seen == dir.count)}'>\{dir.seen}/\{dir.count}</small></button></div>",
   )
   if !collapsed {
     show_children(out, dir, level + 1)
@@ -151,7 +155,9 @@ fn render_tree() -> Unit {
   let files = visible_files()
   let tree = make_tree(files, app.seen)
   let count = scope_files().length()
-  let title = if is_past() {
+  let title = if list_tree.picking {
+    "批量移动"
+  } else if is_past() {
     "本次变更"
   } else if is_index() {
     "本次提交"
@@ -246,8 +252,15 @@ fn render_tree() -> Unit {
     )
   }
   out.write_string(
-    "</select></div>\{review_bar()}\{if browsing_artifacts() {artifact_bar()+group_pager()} else {""}}<div class='scroll tree-scroll' id='file-scroll' data-keep>",
+    "</select></div>\{review_bar()}\{list_bar()}",
   )
+  if list_tree_enabled() {
+    out.write_string("<div class='cl-bar cl-stack scroll' id='cl-stack' data-keep>")
+    list_heads(out, before=true)
+  }
+  if browsing_artifacts() { out.write_string(artifact_bar()+group_pager()) }
+  let hidden = if list_tree.collapsed && list_tree_enabled() { " hidden" } else { "" }
+  out.write_string("<div class='scroll tree-scroll' id='file-scroll' data-keep\{hidden}>")
   if files.is_empty() {
     if app.history_loading {
       out.write_string("<div class='loading'>正在读取提交…</div>")
@@ -257,7 +270,7 @@ fn render_tree() -> Unit {
       )
     } else {
       out.write_string(
-        "<div class='no-results'>\{if is_index() { "勾选文件后会显示在这里" } else if is_past() { "没有文件改动" } else if !work.groups.generated.is_empty() {"只有疑似产物"} else { "没有待提交的文件" }}</div>",
+        "<div class='no-results'>\{if is_index() { "勾选文件后会显示在这里" } else if is_past() { "没有文件改动" } else if lists.current != "" { "此列表暂无改动" } else if !work.groups.changes.is_empty() { "其他列表中还有改动" } else if !work.groups.generated.is_empty() {"只有疑似产物"} else { "没有待提交的文件" }}</div>",
       )
     }
   } else if review.modules {
@@ -271,9 +284,11 @@ fn render_tree() -> Unit {
     show_children(out, tree, 0)
   }
   out.write_string("</div>")
+  list_heads(out, before=false)
   if !browsing_artifacts() {
     out.write_string(artifact_bar())
   }
+  if list_tree_enabled() { out.write_string("</div>") }
   put("explorer", out.to_string())
 }
 

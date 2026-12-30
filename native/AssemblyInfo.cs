@@ -8,4 +8,7 @@ using System.Runtime.InteropServices;
 [assembly: AssemblyProduct("DiffPine")]
 [assembly: AssemblyVersion("1.2.2.0")]
 [assembly: AssemblyFileVersion("1.2.2.0")]
+#if DESKTOP_TRIAL
+[assembly: AssemblyInformationalVersion("1.2.2-local")]
+#endif
 [assembly: ComVisible(false)]

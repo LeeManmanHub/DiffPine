@@ -34,6 +34,10 @@ fn event(key : String, data : String) -> Unit {
   if app.busy {
     return
   }
+  if key.has_prefix("cl-") {
+    list_event(key, data)
+    return
+  }
   match key {
     "auto-watch" => {
       nav.watching = !nav.watching
@@ -235,6 +239,10 @@ fn event(key : String, data : String) -> Unit {
       }
     }
     "tab" => {
+      if data == "index" {
+        // 每次进入预览都显示全部勾选内容，返回时恢复原列表的搜索和阅读位置。
+        nav.pages.remove("index")
+      }
       if data == "history" && is_past() && app.log_path != "" {
         app.query = ""
         app.log_path = ""
@@ -243,11 +251,13 @@ fn event(key : String, data : String) -> Unit {
       switch_tab(data, remember=true)
     }
     "filter" => {
+      list_tree.collapsed = false
       work.offset = 0
       app.search = data
       choose_visible(app.focus)
     }
     "scope" => {
+      list_tree.collapsed = false
       work.offset = 0
       app.filter = data
       choose_visible(app.focus)
@@ -326,7 +336,10 @@ fn event(key : String, data : String) -> Unit {
       folder_command(key, data)
     "hunk" => write_git("hunk", current_payload(idx=number(data)))
     "drop-hunk" => discard_hunk(number(data))
-    "all-staged" => switch_tab("index")
+    "all-staged" => {
+      nav.pages.remove("index")
+      switch_tab("index", remember=true)
+    }
     "commit-push" => submit(push=true)
     "commit" => submit()
     "message" => {

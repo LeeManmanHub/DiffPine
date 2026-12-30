@@ -20,6 +20,14 @@ $env:PATH = "$env:MOON_HOME/bin;$env:PATH"
 - 已有 MoonBit CLI 时可直接运行 `moon run examples/review --target js`，预期三个文件里一个已阅、一个疑似产物，复审列表仅含下标 1。
 - 当前工作流以 1.0.0-rc3+59b6157b9 编译器为准。只检查原生引擎时用 `moon check engine --target native`。界面和 DOM 包需要 JS 后端。
 
+## 更新桌面试用版
+
+本地更新后执行以下命令。它在独立目录构建单文件，运行回归和内置 Git 测试，通过后覆盖当前用户桌面的 `DiffPine.exe`。桌面重定向也会跟随 Windows 设置。构建或自检失败时沿用旧版，已有 Release 文件保持原样。
+
+```powershell
+./build.ps1 -CacheDir $cache -Desktop -Check
+```
+
 ## 单文件版
 
 在上述工具缓存准备好后，单独运行以下命令。首次构建会下载并校验官方 MinGit x64。只分发 `release/DiffPine-1.2.2-portable-win-x64.exe` 即可。
@@ -39,9 +47,11 @@ $env:PATH = "$env:MOON_HOME/bin;$env:PATH"
 
 ```powershell
 ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -Workbench
+./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -ChangeLists
 ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide -Merge
 ./scripts/Test-Flow.ps1 -CacheDir $cache -SideBySide
 ./scripts/Test-Browser.ps1 -SideBySide
+./scripts/Test-Browser.ps1 -SideBySide -ChangeLists
 ./scripts/Test-Browser.ps1 -SideBySide -Merge
 ./scripts/Measure-Review.ps1 -CacheDir $cache -UseBuiltEngine -Runs 3
 ```

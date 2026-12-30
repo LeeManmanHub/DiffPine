@@ -46,7 +46,7 @@ fn modal_glyph(name : String, danger : Bool) -> String {
     "range-form" | "backup-diff" => "split"
     "project-rules" => "settings"
     "batches" | "batch-detail" | "assign" => "box"
-    "blame" => "list"
+    "blame" | "cl-manage" | "cl-move" | "cl-edit" => "list"
     "page-diff" | "external-tool" => "split"
     "progress" => "refresh"
     "rollback" => "undo"

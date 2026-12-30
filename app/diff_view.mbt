@@ -218,7 +218,7 @@ fn render_patch(
         part.lines,
         pretty,
         split,
-        !browsing && preview.canLines && !read_only(),
+        !browsing && preview.canLines && !read_only() && !in_hold(),
       )
     }
     if shown == 0 {
@@ -388,7 +388,7 @@ fn diff_controls(out : StringBuilder, file : Change) -> Unit {
     out.write_string(
       "<span class='counts'><span>+\{app.patch.plus}</span><span>−\{app.patch.minus}</span></span>",
     )
-    if app.preview.canLines && chosen_lines.is_empty() && !read_only() {
+    if app.preview.canLines && chosen_lines.is_empty() && !read_only() && !in_hold() {
       out.write_string(
         "<span class='diff-kind'>点击行首 + / − 选行</span>",
       )
@@ -510,7 +510,7 @@ fn render_review() -> Unit {
       } else if is_index() {
         out.write_string(
           empty(
-            "box", "还没有勾选文件", "在工作区勾选文件或暂存差异块，再回来检查提交内容。",
+            "box", "还没有勾选文件", "返回列表勾选文件，或在差异中暂存需要提交的区块。",
           ),
         )
         out.write_string(
@@ -523,6 +523,14 @@ fn render_review() -> Unit {
             cls="outlined center",
           ),
         )
+      } else if lists.current != "" || !work.groups.changes.is_empty() {
+        let hint = if lists.current != "" {
+          "在默认变更中右键文件或目录，选择「移至变更列表」。"
+        } else {
+          "其他变更列表中还有 \{work.groups.changes.length()} 个文件。"
+        }
+        out.write_string(empty("list","当前列表没有改动",hint))
+        out.write_string(button("cl-manage","list","查看变更列表","",cls="outlined center"))
       } else if !work.groups.generated.is_empty() {
         out.write_string(
           empty(

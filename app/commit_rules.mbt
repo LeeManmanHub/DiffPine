@@ -107,7 +107,7 @@ fn commit_notes(paths : Array[String]) -> String {
   )
   let rules = parse_pair_rules(load("pairs:" + app.repo.root)).unwrap_or([])
   let auto = load("pair-java:" + app.repo.root) != "0"
-  let items = paired_files(work.groups.changes, paths, rules, auto)
+  let items = paired_files(list_members(lists.current), paths, rules, auto)
   if !items.is_empty() {
     out.write_string(
       "<div class='dp-warning'><b>提交范围提醒 · \{items.length()}</b><p>仅供核对，未改变选择。</p><div class='dp-list'>",

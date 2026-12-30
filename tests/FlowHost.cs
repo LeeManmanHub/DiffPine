@@ -41,7 +41,7 @@ namespace DiffPine
             }
         }
 
-        public static void Main()
+        public static void Main(string[] args)
         {
             Console.InputEncoding = Git.Utf8;
             Console.OutputEncoding = Git.Utf8;
@@ -52,7 +52,10 @@ namespace DiffPine
             string location = Path.Combine(dir, "sample");
             repo = new Repository(location);
             var snap = repo.Refresh();
-            bool matches = (snap.branch == "feature/order-filter" && snap.Files.Count == 6) ||
+            // 列表专项有 4 个已跟踪模块配置、1 个近似文件和 1 个未跟踪产物。
+            bool lists = args.Length == 1 && args[0] == "changelists";
+            bool matches = (snap.branch == "feature/order-filter" && snap.Files.Count == (lists ? 12 : 6) &&
+                (!lists || File.Exists(Path.Combine(location, "base/base.iml")))) ||
                 (snap.branch == "feature/order-review" && snap.Files.Count == 0 && File.Exists(Path.Combine(location, "app/src/orders/summary.ts")));
             if (repo.Root != location || !matches ||
                 !File.Exists(Path.Combine(location, ".git", "演练远端.git", "HEAD")))

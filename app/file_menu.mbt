@@ -27,7 +27,8 @@ fn tree_menu(data : String) -> Unit {
     if files.is_empty() {
       return
     }
-    if !is_past() && !read_only() {
+    list_menu(out, path, true)
+    if !is_past() && !read_only() && !in_hold() {
       out.write_string(
         button(
           "batch-folder",
@@ -96,7 +97,8 @@ fn tree_menu(data : String) -> Unit {
       return
     }
     let kind = menu_kind(file)
-    if !is_past() && !read_only() {
+    list_menu(out, path, false)
+    if !is_past() && !read_only() && !in_hold() {
       if file.pending() && !is_index() {
         let label = if is_untracked(file) {
           "添加到 Git"
@@ -295,7 +297,7 @@ fn block_menu(index : Int32) -> Unit {
       data~,
     ),
   )
-  if app.preview.canHunk && !read_only() && !is_past() {
+  if app.preview.canHunk && !read_only() && !is_past() && !in_hold() {
     out.write_string(
       button("batch-block", "box", "此块加入提交计划", "", data~),
     )

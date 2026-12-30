@@ -2,7 +2,7 @@
 /// 勾选仅决定本次提交范围。已暂存内容默认入选，取消勾选的路径按仓库和分支记住。@author liy
 struct CommitChoice {
   mut excluded : Map[String, Bool]
-  pending : Map[String, Bool]
+  mut pending : Map[String, Change]
 }
 
 ///|
@@ -13,19 +13,28 @@ fn included(f : Change) -> Bool {
   if f.conflict() {
     false
   } else if f.staged() {
-    !choice.excluded.contains(f.path)
+    !choice.excluded.contains(f.path) && list_allows(f.path)
   } else {
-    choice.pending.contains(f.path)
+    // 未勾选的产物可能有十余万条，避免为每条查询列表归属。
+    choice.pending.contains(f.path) && list_allows(f.path)
   }
 }
 
 ///|
 fn selected_files() -> Array[Change] {
   if merging() {
-    staged_files()
-  } else {
-    app.files.filter(included)
+    return staged_files()
   }
+  let files = list_members(lists.current).filter(included)
+  // 产物默认不扫描。用户在产物页单独确认的文件也必须出现在预览和实际提交里。
+  if lists.current == "" {
+    for path, file in choice.pending {
+      if work.classified.reasons.contains(path) && list_allows(path) {
+        files.push(file)
+      }
+    }
+  }
+  files
 }
 
 ///|
@@ -47,23 +56,30 @@ fn sync_choices(reset : Bool, reason : String) -> Unit {
   }
   let before = choice.excluded.length()
   let staged : Map[String, Bool] = Map([])
-  let open : Map[String, Bool] = Map([])
-  for f in app.files {
-    if f.staged() {
-      staged[f.path] = true
-    } else if !f.conflict() {
-      open[f.path] = true
-    }
+  for f in staged_files() {
+    staged[f.path] = true
   }
   for key in choice.excluded.keys().to_array() {
     if !staged.contains(key) {
       choice.excluded.remove(key)
     }
   }
-  for key in choice.pending.keys().to_array() {
-    if !open.contains(key) {
-      choice.pending.remove(key)
+  if !choice.pending.is_empty() {
+    // 仅刷新有勾选的路径。文件可能在外部被删除、暂存或变更类型。
+    let open : Map[String, Change] = Map([])
+    for f in work.classified.changes {
+      if choice.pending.contains(f.path) && !f.conflict() && !f.staged() {
+        open[f.path] = f
+      }
     }
+    if choice.pending.keys().any(path => work.classified.reasons.contains(path)) {
+      for f in work.classified.generated {
+        if choice.pending.contains(f.path) {
+          open[f.path] = f
+        }
+      }
+    }
+    choice.pending = open
   }
   if before != choice.excluded.length() {
     save_exclusions()
@@ -84,7 +100,7 @@ fn preview_kind(file : Change) -> String {
 ///|
 /// 文件夹和全选仅针对当前筛选范围。切换选择不会调用 Git 或覆盖部分暂存版本。
 fn select_commit(files : Array[Change]) -> Unit {
-  if is_past() || read_only() || files.is_empty() {
+  if is_past() || read_only() || files.is_empty() || in_hold() || !lists.valid {
     return
   }
   let selecting = files.any(f => !included(f))
@@ -96,7 +112,7 @@ fn select_commit(files : Array[Change]) -> Unit {
         choice.excluded[f.path] = true
       }
     } else if selecting {
-      choice.pending[f.path] = true
+      choice.pending[f.path] = f
     } else {
       choice.pending.remove(f.path)
     }

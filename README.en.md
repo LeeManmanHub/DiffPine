@@ -20,7 +20,7 @@ $cache = Join-Path $env:LOCALAPPDATA 'DiffPine-build'
 Open `release/1.2.2/DiffPine/DiffPine.exe`, click **选择项目文件夹** and select `release/分支同步试用`. The sample uses a local Git remote. Create it once in a new directory.
 
 1. Open **工作区** and select `web/src/views/users/index.vue`. Compare its staged and unstaged versions. Right-click a file or hunk to mark it reviewed.
-2. Use **计划** to assign independent hunks to separate commits. Inspect **提交预览** before committing. Unchecking a file keeps its Git staging state intact.
+2. Click a list header to expand it. Drag files or folders onto **暂不提交** to keep them out of regular commits. Ctrl-click to drag multiple files or use **批量移入** to select them independently. Use **计划** to split hunks across commits and **预览勾选** to review the selected versions. Moving or unchecking a file leaves Git staging intact.
 3. Right-click **回滚** to restore a tracked file to HEAD. For new files, local deletion is opt-in. Use **恢复记录** to inspect backups. Automatic backups have a 128 MiB limit.
 4. **提交历史** shows earlier revisions. **拉取** and **推送** open synchronization previews. Resolve conflicts in the left, center and right panes and review the final result before staging.
 

@@ -4,7 +4,9 @@ using @gitcore {type WorkGroups, group_work, is_untracked, fragments}
 
 ///|
 struct WorkView {
+  mut classified : WorkGroups
   mut groups : WorkGroups
+  mut conflicts : Array[Change]
   mut artifacts : Bool
   mut offset : Int32
   mut matches : Int32
@@ -12,7 +14,9 @@ struct WorkView {
 
 ///|
 let work : WorkView = {
+  classified: { changes: [], candidates: [], generated: [], reasons: {}, },
   groups: { changes: [], candidates: [], generated: [], reasons: {}, },
+  conflicts: [],
   artifacts: false,
   offset: 0,
   matches: 0,
@@ -20,12 +24,15 @@ let work : WorkView = {
 
 ///|
 fn regroup() -> Unit {
-  work.groups = group_work(
+  work.classified = group_work(
     app.files,
     load("keep:" + app.repo.root),
     load("skip:" + app.repo.root),
   )
-  if work.groups.generated.is_empty() {
+  // 仅 ?? 文件可能被自动归入产物。快照变化时计算一次冲突，避免为每个勾选框扫描整仓。
+  work.conflicts = work.classified.changes.filter(f => f.conflict())
+  load_lists()
+  if work.groups.generated.is_empty() || lists.current != "" {
     work.artifacts = false
   }
 }
@@ -35,7 +42,7 @@ fn working_group() -> Array[Change] {
   if work.artifacts {
     work.groups.generated
   } else {
-    work.groups.changes
+    list_members(lists.current)
   }
 }
 
@@ -49,7 +56,11 @@ fn show_artifacts(show : Bool) -> Unit {
   if app.tab != "work" {
     return
   }
+  reset_list_tree()
+  lists.current = ""
   work.artifacts = show && !work.groups.generated.is_empty()
+  render_header()
+  render_composer()
   clear_filter()
   app.folded.clear()
   effect("reset", "file-scroll")

@@ -1,12 +1,12 @@
 ///|
 /// 冲突入口、文件队列和合并提交。所有 Git 操作仍经过原生宿主与版本核验。@author liy
 fn conflicts() -> Array[Change] {
-  app.files.filter(f => f.conflict())
+  work.conflicts
 }
 
 ///|
 fn merging() -> Bool {
-  app.repo.operation != "" || app.files.any(f => f.conflict())
+  app.repo.operation != "" || !work.conflicts.is_empty()
 }
 
 ///|
@@ -213,6 +213,11 @@ fn end_merge(abort : Bool) -> Unit {
     )
   }
   out.write_string("</div>")
+  // Git 继续合并时不能裁剪索引，必须明确说明暂不提交的路径并单独确认。
+  let held = files.filter(f => assigned_list(f.path) == hold_name)
+  if !abort && !held.is_empty() && app.repo.operation != "index" {
+    out.write_string("<div class='dp-warning'>Git 继续操作会包含完整暂存区，其中有 \{held.length()} 个「暂不提交」的文件。\{shelf_paths(held)}<label><input type='checkbox' id='merge-include-held'>本次允许包含这些文件</label></div>")
+  }
   let label = if abort {
     "确认中止"
   } else if committing {
@@ -244,6 +249,13 @@ fn submit_merge(abort : Bool) -> Unit {
     staged_files()
   }
   let message = value("merge-message")
+  if !abort && app.repo.operation != "index" {
+    if !lists_current() { return }
+    if files.any(f => assigned_list(f.path) == hold_name) && !checked("merge-include-held") {
+      report("请先核对「暂不提交」文件。Git 继续操作会包含完整暂存区。")
+      return
+    }
+  }
   if !abort && app.repo.operation == "merge" && message.trim().is_empty() {
     report("请填写合并提交说明。")
     return

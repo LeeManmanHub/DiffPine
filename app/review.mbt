@@ -39,10 +39,8 @@ fn block_key(kind : String) -> String {
 ///|
 /// 两份差异独立标记。工作区的进度只有在所有可见版本均已读后才计入。
 fn version_key(path : String, kind : String) -> String {
-  if app.tab == "work" && kind == "index" {
+  if !is_past() && kind == "index" {
     "work-index:" + path
-  } else if is_index() && kind == "work" {
-    "preview-work:" + path
   } else {
     review_key(path)
   }
@@ -114,20 +112,26 @@ fn mark_block(index : Int32) -> Unit {
 }
 
 ///|
-fn was_reviewed(path : String) -> Bool {
-  let key = review_key(path)
-  app.reviewed.contains(key) ||
-  (app.tab == "work" && app.reviewed.contains("work-index:" + path)) ||
-  ["index", "work", "history"].any(k => {
-    !review.blocks.get_or_default(key + "|" + k, []).is_empty()
-  })
+fn was_side_reviewed(path : String, kind : String) -> Bool {
+  app.reviewed.contains(version_key(path, kind)) ||
+  !review.blocks.get_or_default(review_key(path) + "|" + kind, []).is_empty()
 }
 
 ///|
-fn delta_status(path : String) -> String {
-  if app.seen.contains(path) {
+/// 只检查当前范围内仍然存在的版本。暂存内容提交后，不把剩余的磁盘改动误报为已读后变化。
+fn was_reviewed(file : Change) -> Bool {
+  if is_past() || is_index() {
+    return was_side_reviewed(file.path, preview_kind(file))
+  }
+  (file.staged() && was_side_reviewed(file.path, "index")) ||
+  (file.pending() && was_side_reviewed(file.path, "work"))
+}
+
+///|
+fn delta_status(file : Change) -> String {
+  if app.seen.contains(file.path) {
     "done"
-  } else if was_reviewed(path) {
+  } else if was_reviewed(file) {
     "again"
   } else {
     "fresh"
@@ -138,7 +142,7 @@ fn delta_status(path : String) -> String {
 fn review_hub() -> Unit {
   let counts : Map[String, Int32] = Map([])
   for f in scope_files() {
-    let state = delta_status(f.path)
+    let state = delta_status(f)
     counts[state] = counts.get_or_default(state, 0) + 1
   }
   let out = StringBuilder()
@@ -184,6 +188,27 @@ fn review_bar() -> String {
 ///|
 fn init_review() -> Unit {
   review.blocks = read_saved(branch_key("blocks", app.repo), {})
+  // 合并旧预览页的标记，只在内容版本一致时沿用；不混用索引和磁盘两侧。
+  for key in app.reviewed.keys().to_array() {
+    let staged = key.has_prefix("index:")
+    if staged || key.has_prefix("preview-work:") {
+      let prefix = if staged { "index:" } else { "preview-work:" }
+      let path = key[prefix.length():].to_owned()
+      let stamp = app.reviewed[key]
+      let stamps = if staged { app.repo.indexStamps } else { app.repo.stamps }
+      if stamp != "" && stamps.get(path) == Some(stamp) {
+        app.reviewed[(if staged { "work-index:" } else { "work:" }) + path] = stamp
+      }
+      app.reviewed.remove(key)
+    }
+  }
+  for key in review.blocks.keys().to_array() {
+    if key.has_prefix("index:") {
+      let dest = "work:" + key["index:".length():].to_owned()
+      if !review.blocks.contains(dest) { review.blocks[dest] = review.blocks[key] }
+      review.blocks.remove(key)
+    }
+  }
   review.ids = []
   review.pending = false
   review.cursor = read_saved(branch_key("cursor", app.repo), {

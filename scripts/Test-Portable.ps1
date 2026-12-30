@@ -1,12 +1,13 @@
 # 只在随机临时目录内验证实际交付的 EXE，包括无系统 Git 时的运行方式。@author liy
 [CmdletBinding()]
-param([switch]$Flows, [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'DiffPine-build'))
+param([switch]$Flows, [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'DiffPine-build'), [string]$Executable)
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $temp = Join-Path ([IO.Path]::GetTempPath()) ('dp-' + [Guid]::NewGuid().ToString('N').Substring(0,12))
 $null = [IO.Directory]::CreateDirectory("$temp/send")
 $exe = Join-Path $temp 'send/独立 便携版.exe'
-Copy-Item -LiteralPath "$root/release/DiffPine-1.2.2-portable-win-x64.exe" -Destination $exe
+if (-not $Executable) { $Executable = "$root/release/DiffPine-1.2.2-portable-win-x64.exe" }
+Copy-Item -LiteralPath $Executable -Destination $exe
 $cache = Join-Path $temp 'DiffPine-Portable-Checks'
 
 function Invoke-PortableCheck {
@@ -39,10 +40,11 @@ try {
     if ($Flows) {
         $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
         Copy-Item -LiteralPath "$app/Microsoft.Web.WebView2.Core.dll","$app/WebView2Loader.dll" -Destination $temp
-        & $csc /nologo /utf8output /codepage:65001 /platform:x64 /target:exe /r:System.Windows.Forms.dll "/r:$temp\Microsoft.Web.WebView2.Core.dll" "/out:$temp\view.exe" "$root\tests\PortableView.cs"
+        & $csc /nologo /utf8output /codepage:65001 /platform:x64 /target:exe /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:System.Web.Extensions.dll "/r:$temp\Microsoft.Web.WebView2.Core.dll" "/out:$temp\view.exe" "$root\tests\PortableView.cs"
         if ($LASTEXITCODE) { throw '便携版界面测试编译失败。' }
         & "$temp/view.exe" (Join-Path $app 'ui')
         if ($LASTEXITCODE) { throw '便携版界面测试失败。' }
+        & "$PSScriptRoot/Test-Flow.ps1" -CacheDir $CacheDir -AppDir $app -ChangeLists
         & "$PSScriptRoot/Test-Flow.ps1" -CacheDir $CacheDir -AppDir $app -Workbench
         & "$PSScriptRoot/Test-Flow.ps1" -CacheDir $CacheDir -AppDir $app -Merge
         & "$PSScriptRoot/Test-Flow.ps1" -CacheDir $CacheDir -AppDir $app

@@ -105,7 +105,7 @@ fn restore_view() -> Unit {
   }
   app.search = view.search
   app.filter = view.filter
-  work.artifacts = view.artifacts && !work.groups.generated.is_empty()
+  work.artifacts = view.artifacts && lists.current == "" && !work.groups.generated.is_empty()
   work.offset = view.offset
   app.folded.clear()
   for path in view.folded {

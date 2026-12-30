@@ -13,6 +13,8 @@ struct ProjectSummary {
   changes : Int32
   pending : Int32
   staged : Int32
+  held : Int32
+  custom : Int32
   conflicts : Int32
   artifacts : Int32
   ahead : Int32
@@ -56,16 +58,23 @@ fn same_root(a : String, b : String) -> Bool {
 ///|
 /// 和工作区使用相同的产物分类和双侧已阅规则，防止暂存版及磁盘版相互冒充。
 fn summarize_project(snap : Snapshot) -> ProjectSummary {
-  let group = group_work(
+  let classified = group_work(
     parse_status(snap.raw),
     load("keep:" + snap.root),
     load("skip:" + snap.root),
   )
+  let book = parse_book(load(list_key(snap.root))).unwrap_or(empty_book())
+  let group = prefer_lists(classified, book)
+  // 对齐打开仓库时的默认列表。冲突期间必须把受影响的文件全部展示。
+  let all = snap.operation != "" || snap.state != "" || group.changes.any(f => f.conflict())
+  let (groups, _) = partition_lists(group, book, all~)
+  let visible = groups[""]
+  let held = groups[hold_name].length()
   let marks : Map[String, String] = read_saved(branch_key("reviewed", snap), {})
   let mut pending = 0
   let mut staged = 0
   let mut conflicts = 0
-  for file in group.changes {
+  for file in visible {
     let path = file.path
     let index = snap.indexStamps.get_or_default(path, "")
     let work = snap.stamps.get_or_default(path, "")
@@ -90,7 +99,9 @@ fn summarize_project(snap : Snapshot) -> ProjectSummary {
   {
     path: snap.root,
     detail: snap.branch + " · " + tracking_label(snap.tracking),
-    changes: group.changes.length(),
+    changes: visible.length(),
+    held,
+    custom: group.changes.length() - visible.length() - held,
     pending,
     staged,
     conflicts,
@@ -130,6 +141,12 @@ fn project_rows() -> String {
         out.write_string(
           "<strong class='sum-delete'>\{s.conflicts} 冲突</strong>",
         )
+      }
+      if s.held > 0 {
+        out.write_string("<span class='dp-sub'>\{s.held} 暂不提交</span>")
+      }
+      if s.custom > 0 {
+        out.write_string("<span class='dp-sub'>\{s.custom} 其他列表</span>")
       }
       if s.artifacts > 0 {
         out.write_string(

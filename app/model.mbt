@@ -210,12 +210,13 @@ fn is_index() -> Bool {
 
 ///|
 fn staged_files() -> Array[Change] {
-  app.files.filter(f => f.staged())
+  // 包括其他列表和「暂不提交」的真实暂存项，才能在部分提交时完整保留索引。
+  work.classified.changes.filter(f => f.staged())
 }
 
 ///|
 fn read_only() -> Bool {
-  app.repo.state != "" || app.files.any(f => f.conflict())
+  app.repo.state != "" || !work.conflicts.is_empty()
 }
 
 ///|
@@ -235,7 +236,7 @@ fn review_key(path : String) -> String {
   if is_past() {
     app.selected + ":" + path
   } else {
-    app.tab + ":" + path
+    "work:" + path
   }
 }
 
@@ -272,7 +273,7 @@ fn filtered_files() -> Array[Change] {
   scope_files().filter(f => {
     matches(f, app.search) &&
     (match app.filter {
-      "again" | "fresh" | "done" => delta_status(f.path) == app.filter
+      "again" | "fresh" | "done" => delta_status(f) == app.filter
       "unseen" => !app.seen.get_or_default(f.path, false)
       "pending" => f.pending()
       "partial" => f.partial()

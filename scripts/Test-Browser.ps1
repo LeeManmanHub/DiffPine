@@ -1,6 +1,6 @@
 # 用正式便携包和独立样例生成纯本地只读测试页，不启动应用或控制桌面。@author liy
 [CmdletBinding()]
-param([switch]$Workbench, [switch]$Merge, [switch]$SideBySide)
+param([switch]$Workbench, [switch]$Merge, [switch]$SideBySide, [switch]$Preview, [switch]$ChangeLists)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $case = Join-Path $root ('.qa/browser-' + [Guid]::NewGuid().ToString('N').Substring(0,8))
@@ -9,7 +9,7 @@ $sample = Join-Path $case 'sample'
 if ($Merge) {
     & "$root/scripts/New-ConflictSample.ps1" -Destination $sample -StartMerge | Out-Null
 } else {
-    & "$root/scripts/New-Sample.ps1" -Destination $sample -WithRemote | Out-Null
+    & "$root/scripts/New-Sample.ps1" -Destination $sample -WithRemote -ChangeLists:$ChangeLists | Out-Null
     if ($Workbench) {
         # 在这次新建的临时工作树里制造分叉与合流，保留主样例的改动和暂存区。@author liy
         $side = Join-Path $case 'side'
@@ -37,8 +37,12 @@ $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
 $fixture = Join-Path $case 'fixture.exe'
 & $csc /nologo /utf8output /codepage:65001 /platform:x64 /define:TEST /target:exe /r:System.Web.Extensions.dll "/out:$fixture" @native (Join-Path $root 'tests/BrowserFixture.cs')
 if ($LASTEXITCODE) { throw '测试宿主编译失败。' }
-$release = if ($SideBySide) { "$root/release/1.2.2" } else { "$root/release" }
-Expand-Archive -LiteralPath "$root/release/DiffPine-1.2.2-win-x64.zip" -DestinationPath $case
+$release = if ($Preview) { "$root/.qa/preview" } elseif ($SideBySide) { "$root/release/1.2.2" } else { "$root/release" }
+if ($Preview) {
+    Copy-Item -LiteralPath "$release/DiffPine" -Destination $case -Recurse
+} else {
+    Expand-Archive -LiteralPath "$root/release/DiffPine-1.2.2-win-x64.zip" -DestinationPath $case
+}
 $folder = Join-Path $case 'DiffPine/ui'
 foreach ($file in (Get-ChildItem -LiteralPath "$case/DiffPine" -File -Recurse)) {
     $relative = [IO.Path]::GetRelativePath($case,$file.FullName)

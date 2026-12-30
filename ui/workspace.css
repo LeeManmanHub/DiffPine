@@ -136,6 +136,53 @@
 #plan-file-body>.dp-stack { flex:1; overflow:hidden; grid-template-rows:auto minmax(0,1fr); padding-inline:12px; }
 #plan-file-body .dp-raw { height:auto; min-height:0; }
 #review { container:review / inline-size; }
+/* 同一时刻只展开一个目录树。标题不随树内文件滚走，多列表时外层可滚动。@author liy */
+.cl-bar,.cl-head,.cl-toggle,.cl-hold,.cl-row,.cl-paths summary { display:flex; align-items:center; gap:5px; min-width:0; }
+.cl-bar { flex:none; padding:0 12px 4px; color:var(--faded); font-size:12px; font-variant-numeric:tabular-nums; }
+.cl-stack { flex:1; flex-direction:column; align-items:stretch; gap:0; padding:0; overflow-x:hidden; font-size:inherit; color:inherit; }
+.cl-stack .tree-scroll { min-height:66px; }
+.cl-stack .tree-scroll[hidden] { display:none; }
+.cl-head { flex:none; height:34px; margin:0 8px; gap:1px; border-top:1px solid var(--line); padding:2px; color:var(--faded); }
+.cl-head:first-child,.cl-head.active { border-color:transparent; }
+.cl-head.active { background:var(--accent-bg); border-radius:9px; color:var(--accent); }
+.cl-toggle { flex:1; padding:0 5px; height:100%; gap:6px; color:inherit; font-size:12px; text-align:left; }
+.cl-toggle b { font-weight:600; color:var(--body); }
+.cl-toggle span { font-variant-numeric:tabular-nums; }
+.cl-toggle .i:first-child { width:12px; }
+.cl-head .btn,.cl-bar>.btn,#composer .cl-preview { border-radius:7px; height:26px; font-size:12px; gap:5px; padding:0 6px; color:var(--faded); }
+.cl-head .btn.square { width:25px; flex:none; }
+.cl-head .i,.cl-bar>.btn .i,#composer .cl-preview .i { width:14px; height:14px; flex:none; }
+.cl-head .btn:hover:not(:disabled),.cl-head:not(.active):hover { background:var(--hover); color:var(--accent); border-radius:8px; }
+.cl-toggle:hover b,.cl-head.active b,.cl-head .cl-apply:not(:disabled) { color:var(--accent); }
+.cl-dragging [data-cl-target] { background:var(--accent-bg); border-radius:8px; }
+.cl-dragging .cl-over[data-cl-target] { background:var(--accent); color:white; box-shadow:inset 0 0 0 1px var(--accent); }
+.cl-dragging .cl-over[data-cl-target] b { color:white; }
+.file-name[data-cl-source] { cursor:grab; -webkit-user-drag:none; }
+#explorer.cl-dragging, #explorer.cl-dragging * { cursor:grabbing; }
+.cl-drag-badge { position:fixed; top:0; left:0; z-index:100; pointer-events:none; padding:5px 10px; border-radius:8px; background:#263a52; color:white; font-size:12px; box-shadow:0 3px 10px #12223030; max-width:240px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.cl-bar.previewing { justify-content:space-between; }
+.cl-selected { color:var(--faded); white-space:nowrap; font-size:12px; }
+#explorer .section-title b { white-space:nowrap; }
+.cl-bar.previewing .btn,#composer .cl-preview:not(:disabled) { color:var(--accent); background:var(--accent-bg); }
+#composer .cl-preview:not(:disabled):hover { background:var(--hover); }
+.cl-hold { align-items:flex-start; gap:10px; padding:2px; }
+.cl-hold .i { color:var(--faded); margin-top:2px; }
+.cl-hold p { margin:4px 0 0; font-size:12px; color:var(--faded); }
+#dialog:is([data-mode=cl-manage],[data-mode=cl-move],[data-mode=cl-edit]) { width:min(535px,94vw); }
+.cl-row { padding-right:3px; border-radius:11px; }
+.cl-row.active { color:var(--accent); background:var(--accent-bg); }
+.cl-row .dp-item { flex:1; }
+.cl-row .qty { background:var(--hover); }
+.cl-paths summary { cursor:pointer; gap:8px; }
+.cl-paths .commit-list { margin-top:8px; max-height:20vh; }
+@container (max-width:285px) {
+  #explorer .section-title { padding-inline:7px; gap:4px; }
+  #explorer .section-title .check { margin-left:2px; }
+  #explorer .section-title .tools .btn.square { width:24px; padding-inline:3px; }
+  #composer .cl-preview .i,.cl-bar>.btn:not(.square) .i,.cl-head .i:nth-child(2) { display:none; }
+  .cl-bar:not(.cl-stack) { padding-inline:7px; }
+  .cl-head { margin-inline:4px; }
+}
 @container review (max-width:580px) {
   .revision-info .revision-text { flex-basis:100%; }
   .revision-info .btn { height:26px; }

@@ -120,6 +120,7 @@ fn commit_then_push(payload : Json) -> Unit {
 
 ///|
 fn submit(push~ : Bool = false) -> Unit {
+  if list_tree.picking { return }
   let files = selected_files()
   if files.is_empty() {
     report("请先在目录树中勾选要提交的文件。")
@@ -133,6 +134,7 @@ fn submit(push~ : Bool = false) -> Unit {
   let hidden = filtered_out()
   let message = app.draft
   let paths = files.map(f => f.path)
+  if !check_list_scope(paths) { return }
   let out = StringBuilder()
   out.write_string(
     "<p>只将勾选内容提交到本地分支 <b>\{h(app.repo.branch)}</b>。\{if push {"提交成功后预览推送，确认后才会发送到远端。"} else {"不会自动推送。"}}</p><pre class='target'>\{h(message)}</pre>",
@@ -145,7 +147,7 @@ fn submit(push~ : Bool = false) -> Unit {
       "<p class='subtle'>另有 \{left.length()} 个已暂存文件未勾选，将保留在暂存区。</p>",
     )
   }
-  let fresh = work.groups.candidates.filter(f => !included(f))
+  let fresh = work.groups.candidates.filter(f => list_allows(f.path) && !included(f))
   if !fresh.is_empty() {
     let names = fresh[:fresh.length().min(3)]
       .map(f => filename(f.path))
@@ -192,6 +194,7 @@ fn submit(push~ : Bool = false) -> Unit {
       "提交到本地"
     },
     () => {
+      if !check_list_scope(paths) { return }
       let all_staged = left.is_empty() && files.all(f => f.staged())
       let payload : Json = {
         "paths": Json(paths),

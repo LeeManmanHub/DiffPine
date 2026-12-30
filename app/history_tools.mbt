@@ -323,7 +323,9 @@ fn revision_diff(parent : String) -> Unit {
 fn edit_revision(id : String) -> Unit {
   let staged = staged_files()
   let note = "<p>默认只修改说明。原提交编号将改变，请先确认没有分享此提交。</p><textarea id='amend-message' maxlength='24000' spellcheck='false'>\{h(versions.note)}</textarea>"
-  let index = "<div class='dp-options'><label><input id='amend-index' type='checkbox'\{disabled(staged.is_empty())}>同时纳入完整暂存区（\{staged.length()} 个文件，含未勾选项）</label></div>"
+  let outside = staged.any(f => !list_allows(f.path))
+  let index = "<div class='dp-options'><label><input id='amend-index' type='checkbox'\{disabled(staged.is_empty() || outside)}>同时纳入完整暂存区（\{staged.length()} 个文件，含未勾选项）</label></div>" +
+    (if outside { "<p class='dp-warning'>暂存区含其他变更列表中的文件，本次只能修订说明。</p>" } else { "" })
   modal(
     "amend",
     "修订最近提交 · " + short_id(id),
@@ -340,6 +342,7 @@ fn history_preview(
   message~ : String = "",
   staged~ : Bool = false,
 ) -> Unit {
+  if staged && !check_list_scope(staged_files().map(f => f.path)) { return }
   let title = match kind {
     "pick" => "拣选提交"
     "amend" => "修订提交"
@@ -389,6 +392,7 @@ fn history_preview(
         out.to_string(),
         "确认" + title,
         fn() {
+          if staged && !check_list_scope(staged_files().map(f => f.path)) { return }
           repo_write(
             "historyApply",
             payload(plan.version),

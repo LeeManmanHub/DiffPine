@@ -1,6 +1,6 @@
 # 从全新构建目录封装 Windows x64 单文件，不读取 Git 用户配置或桌面数据。@author liy
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$CacheDir, [Parameter(Mandatory)][string]$AppDir)
+param([Parameter(Mandatory)][string]$CacheDir, [Parameter(Mandatory)][string]$AppDir, [switch]$Trial)
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $root = Split-Path -Parent $PSScriptRoot
@@ -32,13 +32,14 @@ $appZip = Join-Path $work 'app.zip'
 Write-PortableManifest $appZip "$work/app.sha256"
 Write-PortableManifest $gitZip "$work/git.sha256"
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"
-$output = Join-Path $root 'release/DiffPine-1.2.2-portable-win-x64.exe'
+$output = if ($Trial) { Join-Path $work 'portable.exe' } else { Join-Path $root 'release/DiffPine-1.2.2-portable-win-x64.exe' }
 $null = [IO.Directory]::CreateDirectory((Split-Path -Parent $output))
 $options = @('/nologo','/utf8output','/codepage:65001','/platform:x64','/optimize+','/target:winexe',
     '/define:PORTABLE_LAUNCHER','/r:System.Windows.Forms.dll','/r:System.IO.Compression.dll','/r:System.IO.Compression.FileSystem.dll',
     "/win32icon:$root\editor\dist\DiffPine.ico","/win32manifest:$root\native\app.manifest","/out:$work\portable.exe",
     "/resource:$appZip,app.zip","/resource:$gitZip,git.zip","/resource:$work\app.sha256,app.sha256","/resource:$work\git.sha256,git.sha256")
+if ($Trial) { $options += '/define:DESKTOP_TRIAL' }
 & $csc @options "$root\native\AssemblyInfo.cs" "$root\native\Git.cs" "$root\native\Portable.cs"
 if ($LASTEXITCODE) { throw '单文件启动器编译失败。' }
-Copy-Item -LiteralPath "$work/portable.exe" -Destination $output -Force
+if (-not $Trial) { Copy-Item -LiteralPath "$work/portable.exe" -Destination $output -Force }
 Get-FileHash -LiteralPath $output | Format-List Hash, Path

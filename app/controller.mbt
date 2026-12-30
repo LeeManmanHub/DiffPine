@@ -10,7 +10,8 @@ fn busy(state : Bool) -> Unit {
 
 ///|
 fn rerender() -> Unit {
-  effect("page", if app.repo.root == "" { "welcome" } else { app.tab })
+  // 只看勾选是工作区内的临时范围，保留独立的部分暂存版本和筛选上下文。
+  effect("page", if app.repo.root == "" { "welcome" } else if is_past() { "history" } else { "work" })
   render_header()
   if app.repo.root == "" {
     render_welcome()
@@ -51,7 +52,7 @@ fn fetch_diff(reset~ : Bool = true) -> Unit {
     effect("reset", "diff-scroll")
   }
   if app.focus == "" ||
-    (!is_past() && app.files.any(f => f.path == app.focus && f.conflict())) {
+    (!is_past() && conflicts().any(f => f.path == app.focus)) {
     app.loading = false
     render_review()
     return
@@ -179,7 +180,7 @@ fn choose_visible(
   force~ : Bool = false,
   reveal~ : Bool = false,
 ) -> Unit {
-  if !is_past() && !merging() {
+  if !is_past() && !merging() && !in_hold() && !list_tree.picking {
     put("range-warning", range_hint())
   }
   let files = ordered_visible()
@@ -413,6 +414,7 @@ fn fetch_log(more~ : Bool = false, preserve~ : Bool = false) -> Unit {
 
 ///|
 fn switch_tab(tab : String, remember~ : Bool = false) -> Unit {
+  reset_list_tree()
   if app.repo.root == "" {
     return
   }
@@ -505,8 +507,22 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
   clear_matches()
   app.repo = snap
   app.files = parse_status(snap.raw)
+  let previous_list = lists.current
   let old_group = work.artifacts
+  if changed || reason == "open" || reason == "switch" {
+    reset_list_tree()
+    lists.current = ""
+    lists.moving = []
+  }
   regroup()
+  if previous_list != lists.current || !list_tree_enabled() {
+    reset_list_tree()
+  } else if list_tree.picking {
+    // 自动刷新时仅保留仍在当前列表中的移动选择，避免切回提交勾选。
+    let retained = move_picks()
+    list_tree.picks.clear()
+    for file in retained { list_tree.picks[file.path] = true }
+  }
   sync_choices(changed || reason == "open" || reason == "switch", reason)
   if old_group != work.artifacts {
     clear_filter()
@@ -532,8 +548,6 @@ fn accept(snap : Snapshot, reason : String) -> Unit {
     switch_tab(
       if review.cursor.tab == "history" && !merging() && snap.head != "" {
         "history"
-      } else if review.cursor.tab == "index" && !merging() {
-        "index"
       } else {
         "work"
       },
@@ -639,7 +653,7 @@ fn refresh(automatic~ : Bool = false) -> Unit {
         retry_watch()
         return
       }
-      if !automatic || snap.token != app.repo.token {
+      if !automatic || snap.token != app.repo.token || load(list_key(snap.root)) != lists.saved {
         accept(snap, "refresh")
         if !automatic {
           toast("已刷新")

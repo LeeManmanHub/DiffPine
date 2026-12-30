@@ -1,6 +1,6 @@
 # 在虚拟 DOM 和真实本地 Git 之间走完整的分支与同步流程，不启动任何桌面窗口。@author liy
 [CmdletBinding()]
-param([switch]$Workbench, [switch]$Merge, [switch]$Preview, [switch]$SideBySide, [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'DiffPine-build'), [string]$AppDir)
+param([switch]$Workbench, [switch]$Merge, [switch]$ChangeLists, [switch]$Preview, [switch]$SideBySide, [string]$CacheDir = (Join-Path $env:LOCALAPPDATA 'DiffPine-build'), [string]$AppDir)
 $ErrorActionPreference = 'Stop'
 $root = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $module = Join-Path ([IO.Path]::GetFullPath($CacheDir)) 'tests-js/node_modules/jsdom'
@@ -15,8 +15,8 @@ if ($Merge) {
     if ($LASTEXITCODE) { throw '本地合入样例准备失败。' }
     $mode = 'merge'
 } else {
-    & "$root/scripts/New-Sample.ps1" -Destination "$work/sample" -WithRemote | Out-Null
-    $mode = if ($Workbench) { 'workbench' } else { 'sync' }
+    & "$root/scripts/New-Sample.ps1" -Destination "$work/sample" -WithRemote -ChangeLists:$ChangeLists | Out-Null
+    $mode = if ($ChangeLists) { 'changelists' } elseif ($Workbench) { 'workbench' } else { 'sync' }
 }
 $native = (Get-ChildItem -LiteralPath "$root/native" -Filter '*.cs' | Where-Object { $_.Name -notin @('Desktop.cs','Picker.cs') }).FullName
 $csc = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe"

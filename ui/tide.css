@@ -123,8 +123,7 @@ body:not([data-page=welcome]) .desk {
 /* 保留滑块的动画状态，MoonBit 重绘导航文字时也能平滑移动。 */
 @property --slot { syntax: "<number>"; inherits: true; initial-value: 0; }
 #dock { transition: width .42s var(--ease), --slot .36s var(--ease); }
-[data-page=index] #dock { --slot: 1; }
-[data-page=history] #dock { --slot: 2; }
+[data-page=history] #dock { --slot: 1; }
 #dock nav { display: flex; flex: none; background: transparent; margin: 0; padding: 0; flex-direction: column; gap: 0; height: auto; width: 100%; position: relative; }
 #dock nav::before {
   content: ""; position: absolute; inset: 1px 12px auto; border-radius: 16px;

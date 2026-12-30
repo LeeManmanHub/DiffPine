@@ -13,7 +13,7 @@ fn dock_action(
   let suffix = if count < 0 { "" } else { "  \{count}" }
   let hint = h(if tip == "" { label + suffix } else { tip })
   let badge = if count < 0 { "" } else { "<em>\{count}</em>" }
-  let current = if key == "tab" && value == app.tab {
+  let current = if key == "tab" && (value == "history") == is_past() {
     " aria-current='page'"
   } else {
     ""
@@ -108,8 +108,7 @@ fn render_header() -> Unit {
   out.write_string("<hr><nav aria-label='审阅视图'>")
   for
     (name, glyph, label, n) in [
-      ("work", "tree", "工作区", work.groups.changes.length()),
-      ("index", "box", "提交预览", selected_files().length()),
+      ("work", "tree", "工作区", list_members(lists.current).length()),
       ("history", "history", "提交历史", -1),
     ] {
     out.write_string(
@@ -119,7 +118,7 @@ fn render_header() -> Unit {
         label,
         value=name,
         count=n,
-        cls="tab" + active(app.tab == name),
+        cls="tab" + active((name == "history") == is_past()),
       ),
     )
   }

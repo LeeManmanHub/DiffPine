@@ -147,6 +147,11 @@ let bindings : KeyState = { current: @shortcuts.bindings(""), }
 
 ///|
 fn keydown(e : Event) -> Unit {
+  if e.str("key") == "Escape" && drag.active {
+    e.prevent()
+    cancel_list_drag()
+    return
+  }
   if menu_key(e) {
     return
   }
@@ -158,6 +163,12 @@ fn keydown(e : Event) -> Unit {
   }
   let target = e.target()
   let dialog = by_id("dialog")
+  if e.str("key") == "Escape" && !dialog.flag("open") &&
+    by_id("explorer").find("[data-action=cl-cancel]").exists() {
+    e.prevent()
+    send("cl-cancel")
+    return
+  }
   if dialog.flag("open") && dialog.data("mode") == "shortcut-capture" {
     let key = e.str("key").to_lower()
     if key == "escape" || key == "tab" {
@@ -211,6 +222,7 @@ extern "js" fn has_focus() -> Bool =
 fn bind_events() -> Unit {
   let dialog = by_id("dialog")
   bind_tree_menu()
+  bind_list_drag()
   @dom.on_document("click", on_click)
   dialog.on("cancel", fn(event) {
     event.prevent()
